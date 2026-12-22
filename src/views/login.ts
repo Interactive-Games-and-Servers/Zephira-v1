@@ -6,7 +6,7 @@ import type { Account } from 'eml-lib'
 import { t } from '../i18n'
 
 /** Prompt for credentials and authenticate. Returns the account, or null if cancelled/failed. */
-export async function requestEminiumLogin(): Promise<Account | null> {
+export async function requestZephiraLogin(): Promise<Account | null> {
   const username = await Dialog.prompt(t('login.username_prompt'), t('login.username_placeholder'))
   if (!username) return null
 
@@ -54,7 +54,7 @@ export function initLogin() {
     btnEm.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> ' + t('common.connecting')
 
     try {
-      const account = await requestEminiumLogin()
+      const account = await requestZephiraLogin()
       if (account) await enterWithAccount(account)
     } catch (err) {
       logger.error(err)

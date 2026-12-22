@@ -1,8 +1,8 @@
 {
-  "name": "eminium-games-launcher",
-  "productName": "Eminium Games Launcher",
-  "author": "Fourty3000",
-  "description": "Launcher for Eminium Games",
+  "name": "zephira-games-launcher",
+  "productName": "Zephira Launcher",
+  "author": "Interactive Games and Servers",
+  "description": "Launcher for Zephira Games",
   "private": true,
   "version": "3.4.41",
   "license": "MIT",
@@ -19,9 +19,9 @@
     "postinstall": "node scripts/patch-azauth.js"
   },
   "build": {
-    "appId": "ovh.eminiumgames.launcher",
-    "productName": "Eminium Games Launcher",
-    "copyright": "Copyright © 2026 Eminium Games",
+    "appId": "fr.interactive.zephira.launcher",
+    "productName": "Zephira Launcher",
+    "copyright": "Copyright © 2026 Zephira Games",
     "directories": {
       "output": "release",
       "buildResources": "build"
@@ -50,8 +50,8 @@
     ],
     "publish": {
       "provider": "github",
-      "owner": "Eminium-Games",
-      "repo": "EminiumLauncher-v3",
+      "owner": "Interactive-Games-and-Servers",
+      "repo": "Zephira-v1",
       "releaseType": "release"
     },
     "win": {
@@ -64,7 +64,7 @@
         }
       ],
       "icon": "build/icon.png",
-      "legalTrademarks": "Eminium Games"
+      "legalTrademarks": "Zephira Games"
     },
     "nsis": {
       "oneClick": false,
@@ -72,10 +72,10 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Eminium Games Launcher",
+      "shortcutName": "Zephira Launcher",
       "deleteAppDataOnUninstall": true,
       "artifactName": "${productName}-Setup-${version}.${ext}",
-      "uninstallDisplayName": "Eminium Games Launcher"
+      "uninstallDisplayName": "Zephira Launcher"
     },
     "mac": {
       "target": [
@@ -149,9 +149,8 @@
       ],
       "icon": "build/icon.png",
       "category": "Game",
-      "description": "Launcher for Eminium Games",
-      "vendor": "Eminium Games",
-      "maintainer": "Eminium Games <contact@eminium.ovh>",
+      "description": "Launcher for Zephira Games",
+      "vendor": "Zephira Games",
       "artifactName": "${productName}-${version}-${arch}.${ext}"
     },
     "deb": {

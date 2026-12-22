@@ -145,7 +145,7 @@ export async function installPatchedJava17(): Promise<string | null> {
     logger.warn('installPatchedJava17: only implemented on Windows')
     return null
   }
-  const targetDir = path.join(os.homedir(), '.eminium', 'runtimes', 'temurin-17')
+  const targetDir = path.join(os.homedir(), '.zephira', 'runtimes', 'temurin-17')
   const javaExe = path.join(targetDir, 'bin', 'java.exe')
   if (fs.existsSync(javaExe)) {
     const c = await probeJava(javaExe)

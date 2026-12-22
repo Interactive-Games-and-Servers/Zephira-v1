@@ -304,7 +304,7 @@
   cursor: pointer;
   clip-path: var(--notch-clip);
 
-  background: linear-gradient(180deg, #ff7440 0%, var(--primary) 52%, #f0471a 100%);
+  background: linear-gradient(180deg, #b9f3fb 0%, var(--primary) 52%, #2aa9c4 100%);
   box-shadow:
     inset 0 3px 0 rgba(255, 255, 255, 0.38),
     inset 0 -4px 0 rgba(0, 0, 0, 0.28);
@@ -395,7 +395,7 @@
   flex-direction: column;
   gap: 14px;
   position: relative;
-  background: rgba(23, 18, 32, 0.86);
+  background: rgba(17, 26, 46, 0.86);
   border: 1px solid var(--line);
   padding: 28px 30px;
   border-radius: var(--radius);

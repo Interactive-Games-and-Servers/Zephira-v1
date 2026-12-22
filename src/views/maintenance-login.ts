@@ -1,6 +1,6 @@
 import { logout } from '../state'
 import { auth, maintenance } from '../ipc'
-import { enterWithAccount, requestEminiumLogin } from './login'
+import { enterWithAccount, requestZephiraLogin } from './login'
 import { Dialog } from './dialog'
 import { t } from '../i18n'
 import logger from 'electron-log/renderer'
@@ -53,7 +53,7 @@ export function initMaintenanceLogin() {
     btnAdmin.disabled = true
 
     try {
-      const account = await requestEminiumLogin()
+      const account = await requestZephiraLogin()
       if (!account) return
 
       await enterWithAccount(account)

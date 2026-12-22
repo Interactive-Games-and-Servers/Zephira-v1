@@ -10,7 +10,7 @@
 .login-card {
   width: 380px;
   background:
-    radial-gradient(110% 70% at 50% -15%, rgba(255, 87, 34, 0.18), transparent 62%),
+    radial-gradient(110% 70% at 50% -15%, rgba(79, 211, 230, 0.18), transparent 62%),
     var(--glass-bg);
   backdrop-filter: blur(var(--glass-blur));
   border: 1px solid var(--line-strong);
@@ -39,7 +39,7 @@
     margin-bottom: 28px;
   }
 
-  /* .btn-microsoft et .btn-eminium : voir main.scss */
+  /* .btn-microsoft et .btn-zephira : voir main.scss */
 
   .login-footer {
     margin-top: 22px;

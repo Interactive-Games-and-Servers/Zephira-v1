@@ -5,19 +5,19 @@ import * as path from 'node:path'
 import { spawn } from 'node:child_process'
 import logger from 'electron-log/main'
 
-const GH_OWNER = 'EminiumGames'
-const GH_REPO = 'EminiumLauncher-v3'
+const GH_OWNER = 'Interactive-Games-and-Servers'
+const GH_REPO = 'Zephira-v1'
 const GH_API_COMMIT = `https://api.github.com/repos/${GH_OWNER}/${GH_REPO}/commits/main`
 const CONTINUOUS_TAG = 'continuous'
 const COMMIT_ASSET = 'commit-sha.txt'
 
 /** Stable installer asset per platform, as published by the continuous workflow. */
 function getStableAssetName(): string {
-  if (process.platform === 'win32') return 'EminiumLauncher-Setup-win-x64.exe'
+  if (process.platform === 'win32') return 'ZephiraLauncher-Setup-win-x64.exe'
   if (process.platform === 'darwin') {
-    return process.arch === 'arm64' ? 'EminiumLauncher-mac-arm64.dmg' : 'EminiumLauncher-mac-x64.dmg'
+    return process.arch === 'arm64' ? 'ZephiraLauncher-mac-arm64.dmg' : 'ZephiraLauncher-mac-x64.dmg'
   }
-  return 'EminiumLauncher-linux-x86_64.AppImage'
+  return 'ZephiraLauncher-linux-x86_64.AppImage'
 }
 
 export type UpdaterMode = 'dev' | 'prod'
@@ -137,7 +137,7 @@ async function getCurrentSha(projectRoot: string | null): Promise<string> {
 async function getCommitMessage(sha: string): Promise<string | null> {
   try {
     const res = await fetchWithTimeout('https://api.github.com/repos/' + GH_OWNER + '/' + GH_REPO + '/commits/' + sha, API_TIMEOUT_MS, {
-      headers: { 'User-Agent': 'Eminium-Games-Launcher', Accept: 'application/vnd.github.v3+json' }
+      headers: { 'User-Agent': 'Zephira-Games-Launcher', Accept: 'application/vnd.github.v3+json' }
     })
     if (!res.ok) return null
     const data = (await res.json()) as { commit?: { message?: string } }
@@ -152,7 +152,7 @@ async function getCommitMessage(sha: string): Promise<string | null> {
 async function getLatestSha(): Promise<string | null> {
   try {
     const res = await fetchWithTimeout(GH_API_COMMIT, API_TIMEOUT_MS, {
-      headers: { 'User-Agent': 'Eminium-Games-Launcher', Accept: 'application/vnd.github.v3+json' }
+      headers: { 'User-Agent': 'Zephira-Games-Launcher', Accept: 'application/vnd.github.v3+json' }
     })
     if (!res.ok) {
       logger.warn(`GitHub API returned HTTP ${res.status} for latest commit`)

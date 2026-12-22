@@ -10,7 +10,7 @@ export interface LauncherNotification {
   createdAt: number
 }
 
-const STORAGE_KEY = 'eminium.notifications'
+const STORAGE_KEY = 'zephira.notifications'
 let notifications: LauncherNotification[] = []
 
 function load(): void {
@@ -107,7 +107,7 @@ function renderDropdown(): void {
       ${list.length ? items : `<div class="notifications-empty">${t('notifications.empty')}</div>`}
     </div>
     <div class="notifications-footer">
-      <a href="https://eminium.ovh/notifications" target="_blank" rel="noopener noreferrer">${t('notifications.azuriom')}</a>
+      <a href="https://interactive-games.fr/notifications" target="_blank" rel="noopener noreferrer">${t('notifications.azuriom')}</a>
     </div>
   `
 

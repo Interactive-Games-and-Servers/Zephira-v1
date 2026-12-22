@@ -1,27 +1,27 @@
 /* ==========================================================================
-   VARIABLES — « Obsidienne et lave »
-   Les anciens noms sont conservés ; les nouveaux sont ajoutés en dessous.
+   VARIABLES — « Cristal et ciel de Zephira »
+   Couleurs tirées du logo : turquoise glacé, lavande, nuit bleutée.
    ========================================================================== */
 :root {
-  /* --- Marque : lave --- */
-  --primary: #ff5722;
-  --primary-hover: #ff7a47;
-  --primary-soft: rgba(255, 87, 34, 0.14);
-  --primary-glow: rgba(255, 87, 34, 0.38);
-  --on-primary: #1d0c06; /* texte posé sur la lave (contraste > 6:1) */
+  /* --- Marque : cristal turquoise --- */
+  --primary: #4fd3e6;
+  --primary-hover: #8ce8f5;
+  --primary-soft: rgba(79, 211, 230, 0.14);
+  --primary-glow: rgba(79, 211, 230, 0.38);
+  --on-primary: #06151a; /* texte posé sur le cristal (contraste > 6:1) */
 
-  /* --- Obsidienne --- */
-  --bg-dark: #0e0b16;
-  --surface: #171220;
-  --surface-raised: #211a2e;
-  --surface-sunken: #0a0810;
+  /* --- Nuit bleutée --- */
+  --bg-dark: #0a0f1e;
+  --surface: #111a2e;
+  --surface-raised: #1a2540;
+  --surface-sunken: #070b16;
 
-  --text-main: #f3eefb;
-  --text-muted: #9c93b0;
-  --text-dim: #8b8299;
+  --text-main: #f0f6ff;
+  --text-muted: #9fb3cf;
+  --text-dim: #8a9bb8;
 
-  --line: rgba(226, 214, 255, 0.09);
-  --line-strong: rgba(226, 214, 255, 0.18);
+  --line: rgba(200, 225, 255, 0.09);
+  --line-strong: rgba(200, 225, 255, 0.18);
 
   /* --- États --- */
   --ok: #5fd68e;
@@ -30,7 +30,7 @@
   --info: #55d8d0;
 
   /* --- Verre (conservé, plus sombre) --- */
-  --glass-bg: rgba(14, 11, 22, 0.74);
+  --glass-bg: rgba(10, 15, 30, 0.74);
   --glass-border: var(--line);
   --glass-blur: 16px;
 

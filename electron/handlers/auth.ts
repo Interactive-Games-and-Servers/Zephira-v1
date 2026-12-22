@@ -4,7 +4,7 @@ import logger from 'electron-log/main'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 
-const AZURIOM_URL = 'https://eminium.ovh'
+const AZURIOM_URL = 'https://interactive-games.fr'
 const sessionPath = path.join(app.getPath('userData'), 'session.json')
 
 export type IAuthResponse = { success: true; account: Account } | { success: false; error: string }

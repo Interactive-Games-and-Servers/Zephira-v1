@@ -123,7 +123,7 @@ export function closeOverlay(view: ViewName) {
 function getAccountIcon(type: 'msa' | 'yggdrasil' | 'azuriom' | 'crack') {
   switch (type) {
     case 'msa':
-      return '<i class="fa-brands fa-globe"></i>Eminium account'
+      return '<i class="fa-brands fa-globe"></i>Zephira account'
     case 'yggdrasil':
       return '<i class="fa-solid fa-user"></i>Yggdrasil account'
     case 'azuriom':

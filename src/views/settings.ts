@@ -5,7 +5,7 @@ import logger from 'electron-log/renderer'
 import type { IGameSettings } from '../../electron/handlers/settings'
 import shared from '../shared'
 import { t } from '../i18n'
-import { enterWithAccount, requestEminiumLogin } from './login'
+import { enterWithAccount, requestZephiraLogin } from './login'
 import { setUser } from '../state'
 import { isDevMode, setOverrideDate, getEffectiveDate, isSeasonalActive, startSnow, stopSnow } from '../seasonal'
 
@@ -191,7 +191,7 @@ export async function initSettings() {
     })
 
     addBtn.addEventListener('click', async () => {
-      const account = await requestEminiumLogin()
+      const account = await requestZephiraLogin()
       if (account) {
         await enterWithAccount(account)
         await renderAccounts()

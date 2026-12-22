@@ -21,7 +21,7 @@ import { DISCORD_CLIENT_ID } from './const'
 
 import logger from 'electron-log/main'
 
-const APP_TITLE = 'Eminium Games Launcher'
+const APP_TITLE = 'Zephira Launcher'
 const BG_COLOR = '#121212'
 const DEFAULT_WINDOW_WIDTH = 1280
 const DEFAULT_WINDOW_HEIGHT = 720
@@ -150,7 +150,7 @@ function configureAppMenu() {
   app.setAboutPanelOptions({
     applicationName: APP_TITLE,
     applicationVersion: app.getVersion(),
-    copyright: 'Copyright © 2026 Eminium Games',
+    copyright: 'Copyright © 2026 Zephira Games',
     credits: 'Developed with EML Lib & Electron',
     iconPath: resolveIconPath()
   })

@@ -125,7 +125,7 @@ export function registerSettingsHandlers() {
   })
 
   ipcMain.handle('system:repair_game', async () => {
-    const root = path.join(process.env.APPDATA || app.getPath('appData'), '.eminiumgames', 'eminium-factions')
+    const root = path.join(process.env.APPDATA || app.getPath('appData'), '.zephira', 'zephira')
     const targets = ['versions', 'libraries']
     let deleted = 0
     for (const t of targets) {

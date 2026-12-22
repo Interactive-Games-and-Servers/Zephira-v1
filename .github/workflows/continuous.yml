@@ -55,7 +55,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path dist-assets | Out-Null
           $installer = Get-ChildItem release/*.exe | Select-Object -First 1
           if (-not $installer) { throw "No exe installer found in release/" }
-          Copy-Item $installer.FullName dist-assets/EminiumLauncher-Setup-win-x64.exe -Force
+          Copy-Item $installer.FullName dist-assets/ZephiraLauncher-Setup-win-x64.exe -Force
 
       - name: Collect stable assets (macOS)
         if: matrix.platform == 'mac'
@@ -65,9 +65,9 @@ jobs:
           shopt -s nullglob
           for f in release/*.dmg; do
             if [[ "$f" == *"-arm64.dmg" ]]; then
-              cp "$f" dist-assets/EminiumLauncher-mac-arm64.dmg
+              cp "$f" dist-assets/ZephiraLauncher-mac-arm64.dmg
             else
-              cp "$f" dist-assets/EminiumLauncher-mac-x64.dmg
+              cp "$f" dist-assets/ZephiraLauncher-mac-x64.dmg
             fi
           done
           ls dist-assets
@@ -79,7 +79,7 @@ jobs:
           mkdir -p dist-assets
           shopt -s nullglob
           for f in release/*.AppImage; do
-            cp "$f" dist-assets/EminiumLauncher-linux-x86_64.AppImage
+            cp "$f" dist-assets/ZephiraLauncher-linux-x86_64.AppImage
           done
           ls dist-assets
 
@@ -115,8 +115,8 @@ jobs:
           name: Continuous build
           prerelease: true
           files: |
-            assets/EminiumLauncher-Setup-win-x64.exe
-            assets/EminiumLauncher-mac-x64.dmg
-            assets/EminiumLauncher-mac-arm64.dmg
-            assets/EminiumLauncher-linux-x86_64.AppImage
+            assets/ZephiraLauncher-Setup-win-x64.exe
+            assets/ZephiraLauncher-mac-x64.dmg
+            assets/ZephiraLauncher-mac-arm64.dmg
+            assets/ZephiraLauncher-linux-x86_64.AppImage
             assets/commit-sha.txt

@@ -1,7 +1,7 @@
 import { ipcMain } from 'electron'
 import logger from 'electron-log/main'
 
-const RSS_URL = 'https://eminium.ovh/api/rss'
+const RSS_URL = 'https://interactive-games.fr/api/rss'
 
 export interface RssNewsItem {
   title: string
@@ -59,7 +59,7 @@ function parseRss(xml: string): RssNewsItem[] {
       description: pickTag(block, 'description'),
       content: pickTag(block, 'content:encoded'),
       image: pickEnclosure(block),
-      author: pickTag(block, 'dc:creator') || 'Eminium',
+      author: pickTag(block, 'dc:creator') || 'Zephira',
       createdAt: pickTag(block, 'pubDate')
     })
   }

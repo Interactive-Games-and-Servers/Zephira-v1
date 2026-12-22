@@ -66,7 +66,7 @@ export function initHome() {
       return
     }
     if (allProfiles.length > 0) {
-      const preferredProfile = allProfiles.find((profile) => profile.slug === 'eminium-factions') ?? allProfiles[0]
+      const preferredProfile = allProfiles.find((profile) => profile.slug === 'zephira') ?? allProfiles[0]
       selectProfile(preferredProfile)
       renderDropdown()
     }
@@ -158,7 +158,7 @@ export function initHome() {
     }
 
     feed.forEach((item) => {
-      const author = item.author?.trim() || 'Eminium'
+      const author = item.author?.trim() || 'Zephira'
       const body = item.content?.trim() || item.description?.trim() || ''
       const articleHTML = `
         <article class="news-article">
@@ -239,7 +239,7 @@ Ready to launch the game with the following settings:
     `
 
     logger.log(message)
-    game.launch({ account: user, settings: config, profileSlug: 'eminium-factions' })
+    game.launch({ account: user, settings: config, profileSlug: 'zephira' })
   })
 
   profileSelector?.querySelector('.selected-profile')?.addEventListener('click', () => {
