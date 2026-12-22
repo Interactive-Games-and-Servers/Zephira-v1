@@ -1,7 +1,7 @@
 import { ipcMain } from 'electron'
 import logger from 'electron-log/main'
 
-const RSS_URL = 'https://interactive-games.fr/api/rss'
+const RSS_URL = 'https://zephira.interactive-games.fr/api/rss'
 
 export interface RssNewsItem {
   title: string

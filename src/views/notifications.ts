@@ -107,7 +107,7 @@ function renderDropdown(): void {
       ${list.length ? items : `<div class="notifications-empty">${t('notifications.empty')}</div>`}
     </div>
     <div class="notifications-footer">
-      <a href="https://interactive-games.fr/notifications" target="_blank" rel="noopener noreferrer">${t('notifications.azuriom')}</a>
+      <a href="https://zephira.interactive-games.fr/notifications" target="_blank" rel="noopener noreferrer">${t('notifications.azuriom')}</a>
     </div>
   `
 
