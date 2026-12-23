@@ -46,10 +46,8 @@ export function setActivity(activity: { state?: string; details?: string; largeI
       details: activity.details,
       instance: false
     }
-    if (activity.largeImageKey) {
-      payload.largeImageKey = activity.largeImageKey
-      payload.largeImageText = activity.largeImageText
-    }
+    payload.largeImageKey = activity.largeImageKey ?? 'zephira'
+    payload.largeImageText = activity.largeImageText ?? 'Zephira'
     payload.startTimestamp = Date.now()
     rpc.setActivity(payload)
     logger.log('Discord activity set:', JSON.stringify(payload))
