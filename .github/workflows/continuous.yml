@@ -39,6 +39,18 @@ jobs:
           cache: npm
 
       - run: npm ci
+
+      - name: Restore electron-builder cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/electron
+            ~/.cache/electron-builder
+            ~/AppData/Local/electron/Cache
+            ~/AppData/Local/electron-builder/Cache
+          key: ${{ runner.os }}-eb-${{ hashFiles('package-lock.json') }}
+          restore-keys: ${{ runner.os }}-eb-
+
       - run: npm run build
 
       - name: Build installer
