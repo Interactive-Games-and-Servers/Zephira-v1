@@ -6,7 +6,7 @@ import logger from 'electron-log/renderer'
 import type { UpdaterProgress } from '../electron/handlers/updater'
 import { t } from './i18n'
 
-const DEFAULT_BACKGROUND = '/src/static/images/bg.png'
+const DEFAULT_BACKGROUND = new URL('./static/images/bg.png', import.meta.url).href
 const dateFormatOptions: Intl.DateTimeFormatOptions = {
   day: '2-digit',
   month: '2-digit',
