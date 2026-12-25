@@ -8,6 +8,7 @@ import { resolvePatchedJava } from './java-resolver'
 import { attachStatsProvider } from './stats'
 import { maybeSendCrashReport } from './crash-reports'
 import { setActivity } from './discord'
+import { setGameSessionActive } from './session'
 
 // Défense en profondeur contre CVE-2026-114938 ("Java4Shell") : ces variables
 // d'environnement sont héritées par le process Java lancé par eml-lib et par
@@ -189,6 +190,7 @@ export function registerLauncherHandlers(mainWindow: BrowserWindow) {
       logger.log(`Launching Minecraft ${info.minecraft?.version ?? '?'} (${info.minecraft?.loader?.loader ?? 'vanilla'}${info.minecraft?.loader?.version ? ` ${info.minecraft.loader.version}` : ''})...`)
       mainWindow.webContents.send('game:launch_launch', info)
       setActivity({ state: 'Playing Zephira', details: info.minecraft?.version ?? 'Minecraft' })
+      setGameSessionActive(true)
       if (settings.launcherAction === 'close') {
         setTimeout(() => app.quit(), 5000)
       } else if (settings.launcherAction === 'hide') {
@@ -201,11 +203,13 @@ export function registerLauncherHandlers(mainWindow: BrowserWindow) {
       mainWindow.webContents.send('game:launch_data', message)
     })
     launcher.on('launch_close', (code) => {
+      setGameSessionActive(false)
       logger.log(`Closed with code ${code}.`)
       mainWindow.webContents.send('game:launch_close', code)
     })
 
     launcher.on('launch_crash', async (crashData) => {
+      setGameSessionActive(false)
       logger.error(`Game crashed with code ${crashData.code}.`)
       mainWindow.webContents.send('game:launch_crash', { code: crashData.code, date: crashData.date })
       const sent = await maybeSendCrashReport(launcher, crashData)

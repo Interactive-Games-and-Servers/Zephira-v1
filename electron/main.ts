@@ -16,6 +16,7 @@ import { registerSkinHandlers } from './handlers/skin'
 import { initStats } from './handlers/stats'
 import { registerUpdaterHandlers } from './handlers/updater'
 import { initDiscordRPC, setActivity } from './handlers/discord'
+import { isGameSessionActive } from './handlers/session'
 import { DISCORD_CLIENT_ID } from './const'
 
 
@@ -126,6 +127,10 @@ function forgeSecureWindow() {
 
   mainWindow.once('ready-to-show', () => {
     mainWindow?.show()
+  })
+
+  mainWindow.on('close', (event) => {
+    if (isGameSessionActive()) event.preventDefault()
   })
 
   loadRendererSafely()
@@ -241,6 +246,10 @@ app.whenReady().then(bootstrapApplication)
 
 app.on('window-all-closed', () => {
   app.quit()
+})
+
+app.on('before-quit', (event) => {
+  if (isGameSessionActive()) event.preventDefault()
 })
 
 app.on('web-contents-created', (_event, contents) => {

@@ -249,3 +249,4 @@ export const crash = {
   discardPending: () => window.api.crash.discardPending()
 }
 
+

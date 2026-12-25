@@ -13,6 +13,7 @@ export const AUTO_START_SERVER = {
 // et colle son Client ID ici. Laisse vide pour désactiver.
 export const DISCORD_CLIENT_ID = '1585362348573597708'
 
+
 export const AUTO_START_MINECRAFT = {
   version: '1.20.1',
   loader: {
