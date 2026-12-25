@@ -82,10 +82,8 @@ export async function initSettings() {
 
   const launcherActionSelect = document.getElementById('launcher-action-select') as HTMLSelectElement | null
   if (launcherActionSelect) {
-    const optClose = launcherActionSelect.querySelector('option[value="close"]')
     const optKeep = launcherActionSelect.querySelector('option[value="keep"]')
     const optHide = launcherActionSelect.querySelector('option[value="hide"]')
-    if (optClose) optClose.textContent = t('settings.launcher_action_close')
     if (optKeep) optKeep.textContent = t('settings.launcher_action_keep')
     if (optHide) optHide.textContent = t('settings.launcher_action_hide')
   }
@@ -706,7 +704,7 @@ async function saveSettings() {
       fullscreen: resolutionSelect.value === 'fullscreen'
     },
     java: javaSelect.value === 'bundled' ? 'bundled' : 'path',
-    launcherAction: launcherActionSelect.value as 'close' | 'keep' | 'hide',
+    launcherAction: launcherActionSelect.value as 'keep' | 'hide',
     telemetry: {
       statsEnabled: statsCheckbox?.checked ?? currentSettings.telemetry?.statsEnabled ?? true,
       crashReportsEnabled: crashCheckbox?.checked ?? currentSettings.telemetry?.crashReportsEnabled ?? false

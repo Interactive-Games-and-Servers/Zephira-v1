@@ -52,7 +52,6 @@
   "settings.ram": "RAM allouée",
   "settings.resolution": "Taille de la fenêtre",
   "settings.launcher_action": "Action après le lancement",
-  "settings.launcher_action_close": "Fermer le launcher",
   "settings.launcher_action_keep": "Garder le launcher ouvert",
   "settings.launcher_action_hide": "Réduire le launcher (minimiser)",
   "settings.java": "Version de Java",

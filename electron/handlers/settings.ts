@@ -33,7 +33,7 @@ export interface IGameSettings {
     height: number
     fullscreen: boolean
   }
-  launcherAction: 'close' | 'keep' | 'hide'
+  launcherAction: 'keep' | 'hide'
   telemetry: ITelemetrySettings
 }
 
@@ -48,7 +48,7 @@ export const DEFAULT_SETTINGS: IGameSettings = {
     height: 720,
     fullscreen: false
   },
-  launcherAction: 'close',
+  launcherAction: 'keep',
   telemetry: {
     statsEnabled: true,
     crashReportsEnabled: false
@@ -65,6 +65,7 @@ export function readSettings(): IGameSettings {
     return {
       ...structuredClone(DEFAULT_SETTINGS),
       ...parsed,
+      launcherAction: parsed.launcherAction === 'hide' ? 'hide' : 'keep',
       memory: { ...DEFAULT_SETTINGS.memory, ...parsed.memory },
       resolution: { ...DEFAULT_SETTINGS.resolution, ...parsed.resolution },
       telemetry: { ...DEFAULT_SETTINGS.telemetry, ...parsed.telemetry }

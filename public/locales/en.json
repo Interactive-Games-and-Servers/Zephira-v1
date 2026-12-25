@@ -52,7 +52,6 @@
   "settings.ram": "Allocated RAM",
   "settings.resolution": "Window size",
   "settings.launcher_action": "Action after launch",
-  "settings.launcher_action_close": "Close launcher",
   "settings.launcher_action_keep": "Keep launcher open",
   "settings.launcher_action_hide": "Hide launcher (minimize)",
   "settings.java": "Java version",

@@ -1,4 +1,4 @@
-import { ipcMain, BrowserWindow, app } from 'electron'
+import { ipcMain, BrowserWindow } from 'electron'
 import { Launcher } from 'eml-lib'
 import type { Account, IProfile } from 'eml-lib'
 import type { IGameSettings } from './settings'
@@ -191,9 +191,7 @@ export function registerLauncherHandlers(mainWindow: BrowserWindow) {
       mainWindow.webContents.send('game:launch_launch', info)
       setActivity({ state: 'Playing Zephira', details: info.minecraft?.version ?? 'Minecraft' })
       setGameSessionActive(true)
-      if (settings.launcherAction === 'close') {
-        setTimeout(() => app.quit(), 5000)
-      } else if (settings.launcherAction === 'hide') {
+      if (settings.launcherAction === 'hide') {
         setTimeout(() => mainWindow.minimize(), 5000)
       }
       mainWindow.webContents.send('game:launched')
