@@ -1,6 +1,6 @@
-export const ADMINTOOL_URL = 'https://admintool.eminium.ovh'
+export const ADMINTOOL_URL = 'https://admintool-zephira.interactive-games.fr'
 export const ZEPHIRA_MAIN_PROFILE_SLUG = 'zephira'
-export const ZEPHIRA_MAIN_PROFILE_URL = 'https://admintool.eminium.ovh/dashboard/files-updater?profile=zephira'
+export const ZEPHIRA_MAIN_PROFILE_URL = 'https://admintool-zephira.interactive-games.fr/dashboard/files-updater?profile=zephira'
 
 // Configuration d'autostart du serveur (se connecte et lance le jeu automatiquement)
 export const AUTO_START_SERVER = {
@@ -20,5 +20,5 @@ export const AUTO_START_MINECRAFT = {
     loader: 'forge' as const,
     version: '1.20.1-47.4.20'
   },
-  modpackUrl: 'https://admintool.eminium.ovh/api/files-updater/zephira'
+  modpackUrl: 'https://admintool-zephira.interactive-games.fr/api/files-updater/zephira'
 }
