@@ -44,3 +44,6 @@ __pycache__/
 
 # Generated at build time (prebuild)
 public/commit-sha.txt
+
+# CircleCI collected artifacts
+artifacts/

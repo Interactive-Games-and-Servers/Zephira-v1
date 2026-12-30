@@ -1,0 +1,390 @@
+version: 2.1
+
+orbs:
+  win: circleci/windows@5.0
+
+# Variables d'environnement attendues dans les Project Settings CircleCI :
+#   Obligatoire pour la publication sur les tags v* :
+#     - GH_TOKEN : Personal Access Token GitHub (fine-grained Contents: Read & Write, ou classic scope repo)
+#   Optionnelles pour la signature Windows :
+#     - WINDOWS_CODE_SIGN_PFX_BASE64 (ou CSC_LINK)
+#     - WINDOWS_CODE_SIGN_PASSWORD (ou CSC_KEY_PASSWORD)
+#   Optionnelles pour la signature macOS :
+#     - MACOS_CERTIFICATE_BASE64
+#     - MACOS_CERTIFICATE_PASSWORD
+#     - MACOS_KEYCHAIN_PASSWORD
+#   Optionnelles pour la notarisation macOS (uniquement si la signature macOS est configurée) :
+#     - APPLE_ID
+#     - APPLE_APP_SPECIFIC_PASSWORD
+#     - APPLE_TEAM_ID
+
+parameters:
+  node-version:
+    type: string
+    default: "22.14.0"
+
+jobs:
+  build-linux:
+    docker:
+      - image: cimg/node:22.14.0
+    resource_class: medium
+    steps:
+      - checkout
+
+      - run:
+          name: Install Linux packaging tools
+          command: |
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends dpkg fakeroot libarchive-tools
+
+      - restore_cache:
+          name: Restore npm and electron-builder cache (Linux)
+          keys:
+            - linux-deps-v1-{{ checksum "package-lock.json" }}
+            - linux-deps-v1-
+
+      - run:
+          name: Install dependencies
+          command: npm ci
+
+      - save_cache:
+          name: Save npm and electron-builder cache (Linux)
+          key: linux-deps-v1-{{ checksum "package-lock.json" }}
+          paths:
+            - ~/.npm
+            - ~/.cache/electron
+            - ~/.cache/electron-builder
+
+      - run:
+          name: Build and package Linux (.AppImage, .deb)
+          no_output_timeout: 25m
+          environment:
+            SKIP_NOTARIZE: "true"
+            CSC_IDENTITY_AUTO_DISCOVERY: "false"
+          command: npm run release:lin
+
+      - run:
+          name: Collect Linux artifacts
+          command: |
+            mkdir -p artifacts/linux
+            shopt -s nullglob
+            for f in release/*.AppImage release/*.deb release/*.blockmap release/latest-linux*.yml; do
+              cp "$f" artifacts/linux/
+            done
+            ls -lh artifacts/linux
+            if [ -z "$(ls -A artifacts/linux/*.AppImage 2>/dev/null)" ]; then
+              echo "ERREUR : aucun fichier .AppImage généré dans release/" >&2
+              exit 1
+            fi
+            if [ -z "$(ls -A artifacts/linux/*.deb 2>/dev/null)" ]; then
+              echo "ERREUR : aucun fichier .deb généré dans release/" >&2
+              exit 1
+            fi
+
+      - store_artifacts:
+          path: artifacts/linux
+          destination: linux
+
+      - persist_to_workspace:
+          root: artifacts
+          paths:
+            - linux
+
+  build-windows:
+    executor:
+      name: win/default
+      size: medium
+    steps:
+      - checkout
+
+      - run:
+          name: Ensure Node.js << pipeline.parameters.node-version >>
+          shell: powershell.exe
+          command: |
+            $ErrorActionPreference = "Stop"
+            $targetVersion = "<< pipeline.parameters.node-version >>"
+            $current = $null
+            if (Get-Command node -ErrorAction SilentlyContinue) {
+              $current = (node -v).Trim()
+            }
+            if ($current -eq "v$targetVersion") {
+              Write-Host "Node.js $current déjà installé."
+              exit 0
+            }
+            Write-Host "Installation de Node.js v$targetVersion (actuel : $current)..."
+            $nodeDir = "C:\nodejs-$targetVersion"
+            $zipPath = "$env:TEMP\node-v$targetVersion-win-x64.zip"
+            $url = "https://nodejs.org/dist/v$targetVersion/node-v$targetVersion-win-x64.zip"
+            Invoke-WebRequest -Uri $url -OutFile $zipPath -UseBasicParsing
+            if (Test-Path $nodeDir) { Remove-Item -Recurse -Force $nodeDir }
+            Expand-Archive -Path $zipPath -DestinationPath "C:\" -Force
+            Rename-Item -Path "C:\node-v$targetVersion-win-x64" -NewName "nodejs-$targetVersion"
+            Remove-Item -Force $zipPath
+            $machinePath = [Environment]::GetEnvironmentVariable("Path", "Machine")
+            [Environment]::SetEnvironmentVariable("Path", "$nodeDir;$machinePath", "Machine")
+            $env:Path = "$nodeDir;$env:Path"
+            Write-Host "Node.js installé : $(node -v) / npm $(npm -v)"
+
+      - restore_cache:
+          name: Restore npm and electron-builder cache (Windows)
+          keys:
+            - win-deps-v1-{{ checksum "package-lock.json" }}
+            - win-deps-v1-
+
+      - run:
+          name: Install dependencies
+          shell: powershell.exe
+          command: |
+            $ErrorActionPreference = "Stop"
+            node -v
+            npm -v
+            npm ci
+
+      - save_cache:
+          name: Save npm and electron-builder cache (Windows)
+          key: win-deps-v1-{{ checksum "package-lock.json" }}
+          paths:
+            - ~\AppData\Local\npm-cache
+            - ~\AppData\Local\electron\Cache
+            - ~\AppData\Local\electron-builder\Cache
+
+      - run:
+          name: Build and package Windows (.exe)
+          shell: powershell.exe
+          no_output_timeout: 25m
+          command: |
+            $ErrorActionPreference = "Stop"
+            $env:SKIP_NOTARIZE = "true"
+            if (-not $env:CSC_LINK -and $env:WINDOWS_CODE_SIGN_PFX_BASE64) {
+              $env:CSC_LINK = $env:WINDOWS_CODE_SIGN_PFX_BASE64
+            }
+            if (-not $env:CSC_KEY_PASSWORD -and $env:WINDOWS_CODE_SIGN_PASSWORD) {
+              $env:CSC_KEY_PASSWORD = $env:WINDOWS_CODE_SIGN_PASSWORD
+            }
+            if ($env:CSC_LINK -and $env:CSC_KEY_PASSWORD) {
+              Write-Host "Signature Windows activée (certificat fourni)."
+              $env:CSC_IDENTITY_AUTO_DISCOVERY = "true"
+            } else {
+              Write-Host "Info : aucun certificat Windows configuré — le binaire ne sera pas signé."
+              $env:CSC_IDENTITY_AUTO_DISCOVERY = "false"
+            }
+            npm run release:win
+
+      - run:
+          name: Collect Windows artifacts
+          shell: powershell.exe
+          command: |
+            $ErrorActionPreference = "Stop"
+            New-Item -ItemType Directory -Force -Path "artifacts\windows" | Out-Null
+            $patterns = @("release\*.exe", "release\*.msi", "release\*.blockmap", "release\latest.yml")
+            foreach ($p in $patterns) {
+              Get-ChildItem -Path $p -ErrorAction SilentlyContinue | ForEach-Object {
+                Copy-Item -Path $_.FullName -Destination "artifacts\windows\" -Force
+              }
+            }
+            Get-ChildItem -Path "artifacts\windows" | Format-Table Name, Length
+            $exeFiles = Get-ChildItem -Path "artifacts\windows\*.exe" -ErrorAction SilentlyContinue
+            if (-not $exeFiles) {
+              throw "ERREUR : aucun installateur .exe généré dans release\"
+            }
+
+      - store_artifacts:
+          path: artifacts/windows
+          destination: windows
+
+      - persist_to_workspace:
+          root: artifacts
+          paths:
+            - windows
+
+  build-macos:
+    macos:
+      xcode: "16.4.0"
+    # Laisser resource_class omis permet d'utiliser automatiquement la classe
+    # par défaut du plan gratuit CircleCI (m4pro.medium).
+    steps:
+      - checkout
+
+      - run:
+          name: Ensure Node.js << pipeline.parameters.node-version >>
+          command: |
+            TARGET="<< pipeline.parameters.node-version >>"
+            export NVM_DIR="$HOME/.nvm"
+            if [ -s "$NVM_DIR/nvm.sh" ]; then
+              . "$NVM_DIR/nvm.sh"
+            elif [ -s "/opt/homebrew/opt/nvm/nvm.sh" ]; then
+              . "/opt/homebrew/opt/nvm/nvm.sh"
+            fi
+            if command -v nvm >/dev/null 2>&1; then
+              nvm install "$TARGET"
+              nvm use "$TARGET"
+              NODE_BIN="$(dirname "$(which node)")"
+              echo "export PATH=\"$NODE_BIN:\$PATH\"" >> "$BASH_ENV"
+            else
+              CURRENT="$(node -v 2>/dev/null || echo none)"
+              if [ "$CURRENT" != "v$TARGET" ]; then
+                echo "Installation de Node.js v$TARGET (actuel : $CURRENT)..."
+                ARCH="$(uname -m)"
+                NODE_ARCH="x64"
+                if [ "$ARCH" = "arm64" ]; then NODE_ARCH="arm64"; fi
+                curl -fsSL "https://nodejs.org/dist/v$TARGET/node-v$TARGET-darwin-$NODE_ARCH.tar.gz" -o /tmp/node.tar.gz
+                mkdir -p "$HOME/.local/node-$TARGET"
+                tar -xzf /tmp/node.tar.gz -C "$HOME/.local/node-$TARGET" --strip-components=1
+                rm -f /tmp/node.tar.gz
+                echo "export PATH=\"$HOME/.local/node-$TARGET/bin:\$PATH\"" >> "$BASH_ENV"
+              fi
+            fi
+            source "$BASH_ENV"
+            node -v
+            npm -v
+
+      - restore_cache:
+          name: Restore npm and electron-builder cache (macOS)
+          keys:
+            - mac-deps-v1-{{ checksum "package-lock.json" }}
+            - mac-deps-v1-
+
+      - run:
+          name: Install dependencies
+          command: npm ci
+
+      - save_cache:
+          name: Save npm and electron-builder cache (macOS)
+          key: mac-deps-v1-{{ checksum "package-lock.json" }}
+          paths:
+            - ~/.npm
+            - ~/.cache/electron
+            - ~/.cache/electron-builder
+
+      - run:
+          name: Configure optional macOS signing and notarization
+          command: |
+            if [ -n "${MACOS_CERTIFICATE_BASE64:-}" ] && [ -n "${MACOS_CERTIFICATE_PASSWORD:-}" ] && [ -n "${MACOS_KEYCHAIN_PASSWORD:-}" ]; then
+              echo "Certificat macOS détecté — importation dans le trousseau temporaire..."
+              echo "$MACOS_CERTIFICATE_BASE64" | base64 --decode > /tmp/certificate.p12
+              security create-keychain -p "$MACOS_KEYCHAIN_PASSWORD" build.keychain
+              security import /tmp/certificate.p12 -k build.keychain -P "$MACOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+              rm -f /tmp/certificate.p12
+              security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$MACOS_KEYCHAIN_PASSWORD" build.keychain
+              security unlock-keychain -p "$MACOS_KEYCHAIN_PASSWORD" build.keychain
+              security set-keychain-settings -t 3600 -u build.keychain
+              security list-keychains -d user -s "$PWD/build.keychain" $(security list-keychains -d user | tr -d '"')
+              echo 'export CSC_IDENTITY_AUTO_DISCOVERY=true' >> "$BASH_ENV"
+
+              if [ -n "${APPLE_ID:-}" ] && [ -n "${APPLE_APP_SPECIFIC_PASSWORD:-}" ] && [ -n "${APPLE_TEAM_ID:-}" ]; then
+                echo "Identifiants Apple détectés — notarisation activée."
+                echo 'export SKIP_NOTARIZE=false' >> "$BASH_ENV"
+              else
+                echo "Info : identifiants de notarisation incomplets — build signé mais NON notarisé."
+                echo 'export SKIP_NOTARIZE=true' >> "$BASH_ENV"
+              fi
+            else
+              echo "Info : aucun certificat macOS configuré — le build macOS sera NON signé et NON notarisé."
+              echo 'export CSC_IDENTITY_AUTO_DISCOVERY=false' >> "$BASH_ENV"
+              echo 'export SKIP_NOTARIZE=true' >> "$BASH_ENV"
+            fi
+
+      - run:
+          name: Build and package macOS (.dmg, .zip)
+          no_output_timeout: 30m
+          command: npm run release:mac
+
+      - run:
+          name: Collect macOS artifacts
+          command: |
+            mkdir -p artifacts/macos
+            shopt -s nullglob
+            for f in release/*.dmg release/*.zip release/*.blockmap release/latest-mac*.yml; do
+              cp "$f" artifacts/macos/
+            done
+            ls -lh artifacts/macos
+            if [ -z "$(ls -A artifacts/macos/*.dmg 2>/dev/null)" ]; then
+              echo "ERREUR : aucun fichier .dmg généré dans release/" >&2
+              exit 1
+            fi
+            if [ -z "$(ls -A artifacts/macos/*.zip 2>/dev/null)" ]; then
+              echo "ERREUR : aucun fichier .zip généré dans release/" >&2
+              exit 1
+            fi
+
+      - store_artifacts:
+          path: artifacts/macos
+          destination: macos
+
+      - persist_to_workspace:
+          root: artifacts
+          paths:
+            - macos
+
+  publish-release:
+    docker:
+      - image: cimg/node:22.14.0
+    resource_class: medium
+    steps:
+      - checkout
+
+      - attach_workspace:
+          at: artifacts
+
+      - run:
+          name: Publish GitHub Release
+          command: node scripts/ci-publish-release.mjs
+
+workflows:
+  build-branches:
+    jobs:
+      - build-linux:
+          filters:
+            branches:
+              only:
+                - main
+                - master
+            tags:
+              ignore: /.*/
+      - build-windows:
+          filters:
+            branches:
+              only:
+                - main
+                - master
+            tags:
+              ignore: /.*/
+      - build-macos:
+          filters:
+            branches:
+              only:
+                - main
+                - master
+            tags:
+              ignore: /.*/
+
+  release:
+    jobs:
+      - build-linux:
+          filters:
+            branches:
+              ignore: /.*/
+            tags:
+              only: /^v.*/
+      - build-windows:
+          filters:
+            branches:
+              ignore: /.*/
+            tags:
+              only: /^v.*/
+      - build-macos:
+          filters:
+            branches:
+              ignore: /.*/
+            tags:
+              only: /^v.*/
+      - publish-release:
+          requires:
+            - build-linux
+            - build-windows
+            - build-macos
+          filters:
+            branches:
+              ignore: /.*/
+            tags:
+              only: /^v.*/
