@@ -500,28 +500,362 @@ export async function initSettings() {
     }
   })
 
-  // [TEMPORAIRE] Bouton de test end-to-end pour vérifier l'envoi des rapports de crash à l'AdminTool.
-  const testCrashBtn = document.getElementById('btn-test-crash') as HTMLButtonElement | null
-  testCrashBtn?.addEventListener('click', async () => {
-    testCrashBtn.disabled = true
-    setStatus('Envoi du rapport de crash de test...')
+  // Profils de performances en 1 clic (Léger / Équilibré / Ultra)
+  const applyPerfProfile = (profile: 'light' | 'balanced' | 'ultra') => {
+    const minInput = document.getElementById('ram-min') as HTMLInputElement | null
+    const maxInput = document.getElementById('ram-max') as HTMLInputElement | null
+    const maxAvailable = maxInput ? parseFloat(maxInput.max) || 8 : 8
+    const preset =
+      profile === 'light'
+        ? { min: 1, max: Math.min(2, maxAvailable) }
+        : profile === 'balanced'
+          ? { min: Math.min(2, maxAvailable), max: Math.min(4, maxAvailable) }
+          : { min: Math.min(4, maxAvailable), max: Math.min(8, maxAvailable) }
+
+    currentSettings.perfProfile = profile
+    if (minInput) minInput.value = String(preset.min)
+    if (maxInput) {
+      maxInput.value = String(preset.max)
+      maxInput.dispatchEvent(new Event('input'))
+    }
+    document.querySelectorAll('.perf-profile-btn').forEach((btn) => {
+      const el = btn as HTMLButtonElement
+      const isActive = el.dataset.profile === profile
+      el.classList.toggle('active', isActive)
+      el.style.borderColor = isActive ? 'var(--primary)' : ''
+    })
+    void saveSettings()
+  }
+
+  document.querySelectorAll('.perf-profile-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const profile = (btn as HTMLElement).dataset.profile as 'light' | 'balanced' | 'ultra' | undefined
+      if (profile) applyPerfProfile(profile)
+    })
+  })
+
+  // Mini-galerie de screenshots récents + lecteur intégré (DA Zephira)
+  const navScreenshots = document.getElementById('nav-label-screenshots')
+  if (navScreenshots) navScreenshots.textContent = t('screenshots.tab')
+  const navPacks = document.getElementById('nav-label-packs')
+  if (navPacks) navPacks.textContent = t('packs.tab')
+  const perfTitle = document.getElementById('perf-profiles-title')
+  if (perfTitle) perfTitle.textContent = t('perf.title')
+  document.querySelectorAll('.perf-profile-btn').forEach((btn) => {
+    const el = btn as HTMLButtonElement
+    const p = el.dataset.profile
+    if (p === 'light' || p === 'balanced' || p === 'ultra') {
+      el.textContent = t(`perf.${p}`)
+    }
+  })
+
+  const screenshotsTitle = document.getElementById('screenshots-title')
+  if (screenshotsTitle) screenshotsTitle.textContent = t('screenshots.title')
+  const openScreenshotsLabel = document.getElementById('label-open-screenshots')
+  if (openScreenshotsLabel) openScreenshotsLabel.textContent = t('screenshots.open_folder')
+  const screenshotsHint = document.getElementById('screenshots-hint')
+  if (screenshotsHint) screenshotsHint.textContent = t('screenshots.hint')
+
+  const galleryViewEl = document.getElementById('screenshots-gallery-view')
+  const viewerEl = document.getElementById('screenshot-viewer')
+  const viewerImgEl = document.getElementById('screenshot-viewer-img') as HTMLImageElement | null
+  const viewerTitleEl = document.getElementById('screenshot-viewer-title')
+  const viewerBackBtn = document.getElementById('btn-screenshot-back') as HTMLButtonElement | null
+  const viewerCopyBtn = document.getElementById('btn-screenshot-copy') as HTMLButtonElement | null
+  const viewerDeleteBtn = document.getElementById('btn-screenshot-delete') as HTMLButtonElement | null
+  const viewerPrevBtn = document.getElementById('btn-screenshot-prev') as HTMLButtonElement | null
+  const viewerNextBtn = document.getElementById('btn-screenshot-next') as HTMLButtonElement | null
+  const viewerOpenExtBtn = document.getElementById('btn-screenshot-open-external') as HTMLButtonElement | null
+  const galleryEl = document.getElementById('screenshots-gallery')
+  const openScreenshotsBtn = document.getElementById('btn-open-screenshots')
+
+  if (viewerBackBtn) viewerBackBtn.title = t('screenshots.back')
+  if (viewerCopyBtn) viewerCopyBtn.title = t('screenshots.copy')
+  if (viewerDeleteBtn) viewerDeleteBtn.title = t('screenshots.delete')
+  if (viewerPrevBtn) viewerPrevBtn.title = t('screenshots.prev')
+  if (viewerNextBtn) viewerNextBtn.title = t('screenshots.next')
+  if (viewerOpenExtBtn) viewerOpenExtBtn.title = t('screenshots.open_external')
+
+  let galleryItems: Array<{ name: string; path: string; thumbnail: string | null }> = []
+  let activeScreenshotIndex = -1
+
+  const isViewerOpen = () => Boolean(viewerEl && !viewerEl.classList.contains('hidden'))
+
+  const showGalleryView = () => {
+    activeScreenshotIndex = -1
+    if (viewerEl) {
+      viewerEl.style.display = 'none'
+      viewerEl.classList.add('hidden')
+    }
+    if (galleryViewEl) galleryViewEl.style.display = 'block'
+  }
+
+  const updateViewerNavState = () => {
+    if (viewerPrevBtn) viewerPrevBtn.disabled = activeScreenshotIndex <= 0
+    if (viewerNextBtn) viewerNextBtn.disabled = activeScreenshotIndex < 0 || activeScreenshotIndex >= galleryItems.length - 1
+  }
+
+  const openInIntegratedViewer = async (index: number) => {
+    const item = galleryItems[index]
+    if (!item) return
+    activeScreenshotIndex = index
+    if (galleryViewEl) galleryViewEl.style.display = 'none'
+    if (viewerEl) {
+      viewerEl.classList.remove('hidden')
+      viewerEl.style.display = 'flex'
+    }
+    if (viewerTitleEl) viewerTitleEl.textContent = item.name
+    if (viewerImgEl) viewerImgEl.src = item.thumbnail ?? ''
+    updateViewerNavState()
+
     try {
-      const { crash } = await import('../ipc')
-      const res = await crash.sendTest()
-      if (res.success) {
-        setStatus('Rapport de crash de test envoyé à l\'AdminTool.')
-        showToast('Rapport de crash de test envoyé.', 'success')
-      } else {
-        setStatus(`Échec du test crash report : ${res.error ?? 'erreur inconnue'}`)
-        showToast(`Échec : ${res.error ?? 'erreur inconnue'}`, 'error')
+      const fullDataUrl = await system.readScreenshotDataUrl(item.path)
+      if (fullDataUrl && galleryItems[activeScreenshotIndex]?.path === item.path && viewerImgEl) {
+        viewerImgEl.src = fullDataUrl
       }
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err)
-      setStatus(`Échec du test crash report : ${message}`)
-      logger.error(err)
-    } finally {
-      testCrashBtn.disabled = false
+      logger.warn('Failed to load full screenshot preview:', err)
     }
+  }
+
+  const navigateViewer = (delta: number) => {
+    if (!isViewerOpen()) return
+    const nextIdx = activeScreenshotIndex + delta
+    if (nextIdx >= 0 && nextIdx < galleryItems.length) {
+      void openInIntegratedViewer(nextIdx)
+    }
+  }
+
+  viewerBackBtn?.addEventListener('click', showGalleryView)
+  viewerPrevBtn?.addEventListener('click', () => navigateViewer(-1))
+  viewerNextBtn?.addEventListener('click', () => navigateViewer(1))
+  viewerOpenExtBtn?.addEventListener('click', () => {
+    const item = galleryItems[activeScreenshotIndex]
+    if (item) void system.openScreenshotFile(item.path)
+  })
+  viewerCopyBtn?.addEventListener('click', async () => {
+    const item = galleryItems[activeScreenshotIndex]
+    if (!item) return
+    const ok = await system.copyScreenshot(item.path)
+    showToast(ok ? t('screenshots.copied') : t('screenshots.copy_error'), ok ? 'success' : 'error')
+  })
+  viewerDeleteBtn?.addEventListener('click', async () => {
+    const item = galleryItems[activeScreenshotIndex]
+    if (!item) return
+    const confirmed = await Dialog.show<boolean>(
+      t('screenshots.delete_confirm', { name: item.name }),
+      [
+        { text: t('common.cancel'), type: 'cancel', action: async () => false },
+        { text: t('screenshots.delete'), type: 'danger', action: async () => true }
+      ],
+      t('screenshots.tab')
+    )
+    if (!confirmed) return
+    const ok = await system.deleteScreenshot(item.path)
+    if (ok) {
+      showToast(t('screenshots.deleted'), 'success')
+      await loadScreenshotsGallery()
+    }
+  })
+
+  document.addEventListener('keydown', (e) => {
+    if (!isViewerOpen()) return
+    if (e.key === 'Escape') {
+      showGalleryView()
+    } else if (e.key === 'ArrowLeft') {
+      navigateViewer(-1)
+    } else if (e.key === 'ArrowRight') {
+      navigateViewer(1)
+    }
+  })
+
+  openScreenshotsBtn?.addEventListener('click', () => {
+    void system.openScreenshots()
+  })
+
+  const loadScreenshotsGallery = async () => {
+    if (!galleryEl) return
+    showGalleryView()
+    galleryEl.innerHTML = `<div style="grid-column:1/-1;color:var(--text-muted);">${t('screenshots.loading')}</div>`
+    try {
+      const items = await system.getScreenshots()
+      galleryItems = items
+      if (items.length === 0) {
+        galleryEl.innerHTML = `<div style="grid-column:1/-1;color:var(--text-muted);">${t('screenshots.empty')}</div>`
+        return
+      }
+      galleryEl.innerHTML = ''
+      items.forEach((item, index) => {
+        const card = document.createElement('button')
+        card.type = 'button'
+        card.style.cssText = 'display:flex;flex-direction:column;gap:4px;padding:6px;background:var(--surface);border:1px solid var(--line-strong);border-radius:6px;cursor:pointer;text-align:left;color:var(--text-main);overflow:hidden;transition:border-color 0.15s;'
+        card.innerHTML = item.thumbnail
+          ? `<img src="${item.thumbnail}" alt="${item.name}" style="width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:4px;" />`
+          : `<div style="width:100%;aspect-ratio:16/9;display:flex;align-items:center;justify-content:center;background:var(--surface-sunken);border-radius:4px;color:var(--text-dim);"><i class="fa-solid fa-image"></i></div>`
+        const label = document.createElement('span')
+        label.textContent = item.name
+        label.style.cssText = 'font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:100%;'
+        card.appendChild(label)
+
+        let clickTimer: number | null = null
+        card.addEventListener('click', () => {
+          if (clickTimer !== null) return
+          clickTimer = window.setTimeout(() => {
+            clickTimer = null
+            void openInIntegratedViewer(index)
+          }, 220)
+        })
+        card.addEventListener('dblclick', (e) => {
+          e.preventDefault()
+          if (clickTimer !== null) {
+            window.clearTimeout(clickTimer)
+            clickTimer = null
+          }
+          void system.openScreenshotFile(item.path)
+        })
+        galleryEl.appendChild(card)
+      })
+    } catch (err) {
+      logger.warn('Failed to load screenshots gallery:', err)
+      galleryEl.innerHTML = `<div style="grid-column:1/-1;color:var(--text-muted);">${t('screenshots.error')}</div>`
+    }
+  }
+
+  document.querySelector('.nav-btn[data-tab="screenshots"]')?.addEventListener('click', () => {
+    void loadScreenshotsGallery()
+  })
+
+  // Gestion des packs de ressources & shaders (drag-and-drop .zip)
+  const packsResTitle = document.getElementById('packs-resource-title')
+  if (packsResTitle) packsResTitle.textContent = t('packs.resourcepacks')
+  const packsShdTitle = document.getElementById('packs-shader-title')
+  if (packsShdTitle) packsShdTitle.textContent = t('packs.shaderpacks')
+  const openResLabel = document.getElementById('label-open-resourcepacks')
+  if (openResLabel) openResLabel.textContent = t('screenshots.open_folder')
+  const openShdLabel = document.getElementById('label-open-shaderpacks')
+  if (openShdLabel) openShdLabel.textContent = t('screenshots.open_folder')
+  document.querySelectorAll('.packs-drop-hint').forEach((el) => {
+    el.textContent = t('packs.drop_hint')
+  })
+
+  const renderPacksList = async (kind: 'resourcepacks' | 'shaderpacks') => {
+    const listEl = document.getElementById(`list-${kind}`)
+    if (!listEl) return
+    const items = await system.listPacks(kind)
+    if (items.length === 0) {
+      listEl.innerHTML = `<div style="font-size:13px;color:var(--text-dim);">${t('packs.empty')}</div>`
+      return
+    }
+    listEl.innerHTML = ''
+    for (const item of items) {
+      const row = document.createElement('div')
+      row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);'
+
+      const iconWrap = document.createElement('div')
+      iconWrap.style.cssText = 'width:40px;height:40px;flex-shrink:0;border-radius:4px;overflow:hidden;border:1px solid var(--line-strong);background:var(--surface-sunken);display:flex;align-items:center;justify-content:center;color:var(--text-dim);'
+      if (item.icon) {
+        const img = document.createElement('img')
+        img.src = item.icon
+        img.alt = item.displayName
+        img.style.cssText = 'width:100%;height:100%;object-fit:cover;image-rendering:pixelated;'
+        iconWrap.appendChild(img)
+      } else {
+        iconWrap.innerHTML = `<i class="fa-solid ${kind === 'shaderpacks' ? 'fa-sun' : 'fa-cube'}"></i>`
+      }
+
+      const info = document.createElement('div')
+      info.style.cssText = 'display:flex;flex-direction:column;min-width:0;flex:1;'
+
+      const titleSpan = document.createElement('span')
+      titleSpan.textContent = item.displayName || item.name
+      titleSpan.style.cssText = 'font-size:13px;font-weight:700;color:var(--text-main);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;'
+
+      const subSpan = document.createElement('span')
+      subSpan.textContent = `${item.name} · ${(item.size / (1024 * 1024)).toFixed(1)} MB`
+      subSpan.style.cssText = 'font-size:11px;color:var(--text-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;'
+
+      info.appendChild(titleSpan)
+      info.appendChild(subSpan)
+
+      const delBtn = document.createElement('button')
+      delBtn.type = 'button'
+      delBtn.className = 'btn btn-danger'
+      delBtn.style.cssText = 'padding:4px 8px;flex-shrink:0;'
+      delBtn.innerHTML = '<i class="fa-solid fa-trash"></i>'
+      delBtn.addEventListener('click', async () => {
+        const confirmed = await Dialog.show<boolean>(
+          t('packs.delete_confirm', { name: item.displayName || item.name }),
+          [
+            { text: t('common.cancel'), type: 'cancel', action: async () => false },
+            { text: t('screenshots.delete'), type: 'danger', action: async () => true }
+          ],
+          t('packs.tab')
+        )
+        if (!confirmed) return
+        if (await system.deletePackFile(kind, item.path)) {
+          await renderPacksList(kind)
+        }
+      })
+      row.appendChild(iconWrap)
+      row.appendChild(info)
+      row.appendChild(delBtn)
+      listEl.appendChild(row)
+    }
+  }
+
+  const bindPackDropzone = (kind: 'resourcepacks' | 'shaderpacks') => {
+    const dropzone = document.getElementById(`dropzone-${kind}`)
+    const openBtn = document.getElementById(`btn-open-${kind}`)
+    openBtn?.addEventListener('click', () => {
+      void system.openPacksFolder(kind)
+    })
+    if (!dropzone) return
+    dropzone.addEventListener('dragover', (e) => {
+      e.preventDefault()
+      dropzone.style.borderColor = 'var(--primary)'
+      dropzone.style.backgroundColor = 'var(--primary-soft)'
+    })
+    dropzone.addEventListener('dragleave', () => {
+      dropzone.style.borderColor = 'var(--line-strong)'
+      dropzone.style.backgroundColor = 'var(--surface-sunken)'
+    })
+    dropzone.addEventListener('drop', async (e) => {
+      e.preventDefault()
+      dropzone.style.borderColor = 'var(--line-strong)'
+      dropzone.style.backgroundColor = 'var(--surface-sunken)'
+      const files = Array.from(e.dataTransfer?.files ?? [])
+      for (const f of files) {
+        if (!/\.zip$/i.test(f.name)) {
+          showToast(t('packs.only_zip'), 'error')
+          continue
+        }
+        let filePath = ''
+        try {
+          filePath = system.getPathForFile(f)
+        } catch {
+          filePath = (f as File & { path?: string }).path || ''
+        }
+        if (!filePath) {
+          showToast(t('packs.add_error', { error: 'Cannot resolve file path' }), 'error')
+          continue
+        }
+        const res = await system.addPackFile(kind, filePath)
+        if (res.success) {
+          showToast(t('packs.added', { name: f.name }), 'success')
+        } else {
+          showToast(t('packs.add_error', { error: res.error ?? 'error' }), 'error')
+        }
+      }
+      await renderPacksList(kind)
+    })
+  }
+
+  bindPackDropzone('resourcepacks')
+  bindPackDropzone('shaderpacks')
+
+  document.querySelector('.nav-btn[data-tab="packs"]')?.addEventListener('click', () => {
+    void renderPacksList('resourcepacks')
+    void renderPacksList('shaderpacks')
   })
 }
 
@@ -711,6 +1045,13 @@ function initFormValues(resolution: { width: number; height: number }) {
   if (launcherActionSelect) launcherActionSelect.value = currentSettings.launcherAction
   if (javaSelect) javaSelect.value = currentSettings.java === 'bundled' ? 'bundled' : 'system'
 
+  const activeProfile = currentSettings.perfProfile || 'balanced'
+  document.querySelectorAll('.perf-profile-btn').forEach((btn) => {
+    const el = btn as HTMLButtonElement
+    el.classList.toggle('active', el.dataset.profile === activeProfile)
+    el.style.borderColor = el.dataset.profile === activeProfile ? 'var(--primary)' : ''
+  })
+
   const statsCheckbox = document.getElementById('telemetry-stats') as HTMLInputElement | null
   const crashCheckbox = document.getElementById('telemetry-crash') as HTMLInputElement | null
   if (statsCheckbox) statsCheckbox.checked = currentSettings.telemetry?.statsEnabled ?? true
@@ -730,6 +1071,7 @@ async function saveSettings() {
 
   const newSettings: IGameSettings = {
     ...currentSettings,
+    perfProfile: currentSettings.perfProfile || 'balanced',
     memory: {
       min: parseFloat(minInput.value),
       max: parseFloat(maxInput.value)

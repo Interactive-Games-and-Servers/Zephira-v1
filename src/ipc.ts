@@ -1,4 +1,6 @@
-import type { IGameSettings, ISystemInfo } from '../electron/handlers/settings'
+import type { IGameSettings, ISystemInfo, DiskPartitionInfo, ScreenshotItem, PackItem, PackKind } from '../electron/handlers/settings'
+import type { PlaytimeStats } from '../electron/handlers/playtime'
+import type { CrashDiagnosis } from '../electron/handlers/crash-reports'
 import type { IAuthResponse } from '../electron/handlers/auth'
 import type { RssNewsItem } from '../electron/handlers/news'
 import type { UpdaterCheckResult, UpdaterInfo, UpdaterProgress } from '../electron/handlers/updater'
@@ -112,14 +114,13 @@ declare global {
         launchData: (callback: (value: LauncherEvents['launch_data'][0]) => void) => void
         launchClose: (callback: (value: any) => void) => void
         launchCrash: (callback: (value: { code: number; date: string }) => void) => void
-        crashReportResult: (callback: (value: { sent: boolean; enabled?: boolean; error?: string }) => void) => void
+        crashReportResult: (callback: (value: { sent: boolean; enabled?: boolean; error?: string; diagnosis?: CrashDiagnosis | null }) => void) => void
         launchDebug: (callback: (value: LauncherEvents['launch_debug'][0]) => void) => void
         patchDebug: (callback: (value: PatcherEvents['patch_debug'][0]) => void) => void
       }
       crash: {
         sendPending: () => Promise<{ success: boolean; error?: string }>
         discardPending: () => Promise<{ success: boolean }>
-        sendTest: () => Promise<{ success: boolean; error?: string }>
       }
       settings: {
         get: () => Promise<IGameSettings>
@@ -132,6 +133,19 @@ declare global {
         getInfo: () => Promise<ISystemInfo>
         openLogs: () => Promise<boolean>
         repairGame: () => Promise<{ success: boolean; deleted?: number; root?: string; error?: string }>
+        getDiskSpace: () => Promise<DiskPartitionInfo[]>
+        getPlaytime: () => Promise<PlaytimeStats>
+        getScreenshots: () => Promise<ScreenshotItem[]>
+        openScreenshots: () => Promise<boolean>
+        openScreenshotFile: (filePath: string) => Promise<boolean>
+        readScreenshotDataUrl: (filePath: string) => Promise<string | null>
+        copyScreenshot: (filePath: string) => Promise<boolean>
+        deleteScreenshot: (filePath: string) => Promise<boolean>
+        listPacks: (kind: PackKind) => Promise<PackItem[]>
+        openPacksFolder: (kind: PackKind) => Promise<boolean>
+        addPackFile: (kind: PackKind, sourcePath: string) => Promise<{ success: boolean; error?: string }>
+        deletePackFile: (kind: PackKind, filePath: string) => Promise<boolean>
+        getPathForFile: (file: File) => string
       }
     }
   }
@@ -228,7 +242,7 @@ export const game = {
   launchData: (callback: (value: LauncherEvents['launch_data'][0]) => void) => window.api.game.launchData(callback),
   launchClose: (callback: (value: any) => void) => window.api.game.launchClose(callback),
   launchCrash: (callback: (value: { code: number; date: string }) => void) => window.api.game.launchCrash(callback),
-  crashReportResult: (callback: (value: { sent: boolean; enabled?: boolean; error?: string }) => void) => window.api.game.crashReportResult(callback),
+  crashReportResult: (callback: (value: { sent: boolean; enabled?: boolean; error?: string; diagnosis?: CrashDiagnosis | null }) => void) => window.api.game.crashReportResult(callback),
   launchDebug: (callback: (value: LauncherEvents['launch_debug'][0]) => void) => window.api.game.launchDebug(callback),
   patchDebug: (callback: (value: PatcherEvents['patch_debug'][0]) => void) => window.api.game.patchDebug(callback)
 }
@@ -244,13 +258,25 @@ export const settings = {
 export const system = {
   getInfo: () => window.api.system.getInfo(),
   openLogs: () => window.api.system.openLogs(),
-  repairGame: () => window.api.system.repairGame()
+  repairGame: () => window.api.system.repairGame(),
+  getDiskSpace: () => window.api.system.getDiskSpace(),
+  getPlaytime: () => window.api.system.getPlaytime(),
+  getScreenshots: () => window.api.system.getScreenshots(),
+  openScreenshots: () => window.api.system.openScreenshots(),
+  openScreenshotFile: (filePath: string) => window.api.system.openScreenshotFile(filePath),
+  readScreenshotDataUrl: (filePath: string) => window.api.system.readScreenshotDataUrl(filePath),
+  copyScreenshot: (filePath: string) => window.api.system.copyScreenshot(filePath),
+  deleteScreenshot: (filePath: string) => window.api.system.deleteScreenshot(filePath),
+  listPacks: (kind: PackKind) => window.api.system.listPacks(kind),
+  openPacksFolder: (kind: PackKind) => window.api.system.openPacksFolder(kind),
+  addPackFile: (kind: PackKind, sourcePath: string) => window.api.system.addPackFile(kind, sourcePath),
+  deletePackFile: (kind: PackKind, filePath: string) => window.api.system.deletePackFile(kind, filePath),
+  getPathForFile: (file: File) => window.api.system.getPathForFile(file)
 }
 
 export const crash = {
   sendPending: () => window.api.crash.sendPending(),
-  discardPending: () => window.api.crash.discardPending(),
-  sendTest: () => window.api.crash.sendTest()
+  discardPending: () => window.api.crash.discardPending()
 }
 
 

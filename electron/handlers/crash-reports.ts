@@ -1,16 +1,79 @@
 import { ipcMain } from 'electron'
 import { CrashReport } from 'eml-lib'
 import type { Launcher } from 'eml-lib'
+import * as fs from 'node:fs'
+import * as path from 'node:path'
 import logger from 'electron-log/main'
-import { ADMINTOOL_URL, AUTO_START_MINECRAFT, ZEPHIRA_MAIN_PROFILE_SLUG } from '../const'
+import { ADMINTOOL_URL } from '../const'
 import { readSettings } from './settings'
 
 type CrashData = Parameters<CrashReport['send']>[1]
+
+export interface CrashDiagnosis {
+  title: string
+  advice: string
+}
 
 export interface CrashReportResult {
   sent: boolean
   enabled: boolean
   error?: string
+  diagnosis?: CrashDiagnosis | null
+}
+
+function diagnoseCrash(launcher: Launcher, crashData: CrashData): CrashDiagnosis | null {
+  const chunks: string[] = [launcher.launcherLogs.join('\n')]
+  try {
+    if (crashData.logsPath && fs.existsSync(crashData.logsPath)) {
+      chunks.push(fs.readFileSync(crashData.logsPath, 'utf-8').slice(-40_000))
+    }
+  } catch {}
+  try {
+    if (crashData.crashReportsDir && fs.existsSync(crashData.crashReportsDir)) {
+      const files = fs
+        .readdirSync(crashData.crashReportsDir)
+        .filter((f) => f.endsWith('.txt'))
+        .sort()
+        .reverse()
+      if (files.length > 0) {
+        chunks.push(fs.readFileSync(path.join(crashData.crashReportsDir, files[0]), 'utf-8').slice(0, 40_000))
+      }
+    }
+  } catch {}
+
+  const haystack = chunks.join('\n')
+
+  if (/OutOfMemoryError|Java heap space|GC overhead limit exceeded/i.test(haystack) || crashData.code === 137 || crashData.code === -805306369) {
+    return {
+      title: 'Mémoire insuffisante (RAM)',
+      advice: 'Augmentez la RAM allouée dans Paramètres → Jeu (ex. 6 Go ou profil Équilibré/Ultra).'
+    }
+  }
+  if (/Could not reserve enough space|Error occurred during initialization of VM|Invalid maximum heap size/i.test(haystack)) {
+    return {
+      title: 'RAM trop élevée pour le système',
+      advice: 'Réduisez la RAM maximale dans Paramètres → Jeu (ex. 3 ou 4 Go) puis relancez.'
+    }
+  }
+  if (/UnsupportedClassVersionError|compiled by a more recent version of the Java Runtime/i.test(haystack)) {
+    return {
+      title: 'Version de Java incompatible',
+      advice: 'Sélectionnez « Utiliser le Java intégré (recommandé) » dans Paramètres → Jeu.'
+    }
+  }
+  if (/EXCEPTION_ACCESS_VIOLATION|nvoglv|atio6axx|igxelpicd|GLFW error|OpenGL|Pixel format not accelerated|WGL:/i.test(haystack)) {
+    return {
+      title: 'Erreur pilote graphique / OpenGL',
+      advice: 'Mettez à jour le pilote de votre carte graphique (NVIDIA / AMD / Intel) puis relancez le jeu.'
+    }
+  }
+  if (/ModLoadingException|Missing or unsupported mandatory dependencies|MixinApplyError|Incompatible mod/i.test(haystack)) {
+    return {
+      title: 'Conflit ou fichier de mod corrompu',
+      advice: 'Essayez « Réparer les fichiers du jeu » dans Paramètres → Compte.'
+    }
+  }
+  return null
 }
 
 let crashReport: CrashReport | null = null
@@ -46,23 +109,28 @@ async function transmitCrash(launcher: Launcher, crashData: CrashData): Promise<
 
 /** Send a crash report if the user opted in. Never throws. */
 export async function maybeSendCrashReport(launcher: Launcher, crashData: CrashData): Promise<CrashReportResult> {
+  const diagnosis = diagnoseCrash(launcher, crashData)
+  if (diagnosis) {
+    logger.warn(`[crash-reports] diagnosis: ${diagnosis.title} — ${diagnosis.advice}`)
+  }
+
   const enabled = isCrashReportEnabled()
   if (!enabled) {
     pendingCrash = { launcher, crashData }
     logger.log('[crash-reports] user opt-in disabled, holding crash report pending consent')
-    return { sent: false, enabled: false }
+    return { sent: false, enabled: false, diagnosis }
   }
 
   try {
     await transmitCrash(launcher, crashData)
     pendingCrash = null
-    return { sent: true, enabled: true }
+    return { sent: true, enabled: true, diagnosis }
   } catch (err) {
     // Keep the report pending so the user can retry if desired.
     pendingCrash = { launcher, crashData }
     const message = err instanceof Error ? err.message : String(err)
     logger.error('[crash-reports] failed to send crash report:', message)
-    return { sent: false, enabled: true, error: message }
+    return { sent: false, enabled: true, error: message, diagnosis }
   }
 }
 
@@ -87,52 +155,5 @@ export function registerCrashReportHandlers() {
   ipcMain.handle('crash:discard-pending', async () => {
     pendingCrash = null
     return { success: true }
-  })
-
-  // [TEMPORAIRE] Envoie un rapport de crash de test à l'AdminTool pour vérification end-to-end.
-  ipcMain.handle('crash:send-test', async () => {
-    try {
-      const settings = readSettings()
-      const fakeLauncher = {
-        launcherLogs: [
-          '[TEST] Zephira Launcher end-to-end crash report verification',
-          `[TEST] Triggered at ${new Date().toISOString()}`
-        ],
-        launchArgs: ['-Xmx4G', '--testCrashReport'],
-        config: {
-          profile: { slug: ZEPHIRA_MAIN_PROFILE_SLUG },
-          minecraft: {
-            version: AUTO_START_MINECRAFT.version,
-            loader: AUTO_START_MINECRAFT.loader
-          },
-          account: {
-            name: 'CrashTestBot',
-            uuid: '00000000-0000-0000-0000-000000000000',
-            meta: { type: 'crack' }
-          },
-          memory: {
-            min: settings.memory.min * 1024,
-            max: settings.memory.max * 1024
-          }
-        }
-      } as unknown as Launcher
-
-      const fakeCrashData: CrashData = {
-        code: -42,
-        date: new Date().toISOString(),
-        javaPath: 'java',
-        logsPath: '__test_latest_log_missing__.log',
-        crashReportsDir: '__test_crash_reports_missing__'
-      }
-
-      logger.log('[crash-reports] [TEST] sending synthetic crash report to AdminTool...')
-      await transmitCrash(fakeLauncher, fakeCrashData)
-      logger.log('[crash-reports] [TEST] synthetic crash report accepted by AdminTool')
-      return { success: true }
-    } catch (err) {
-      const message = err instanceof Error ? err.message : String(err)
-      logger.error('[crash-reports] [TEST] failed to send synthetic crash report:', message)
-      return { success: false, error: message }
-    }
   })
 }

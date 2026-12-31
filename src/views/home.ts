@@ -1,5 +1,5 @@
 import { setView, getUser } from '../state'
-import { crash, game, news, server, settings, profiles } from '../ipc'
+import { crash, game, news, server, settings, profiles, system } from '../ipc'
 import { Dialog } from './dialog'
 import { initNotificationsBell, pushNotification } from './notifications'
 import { showToast } from './toast'
@@ -172,11 +172,41 @@ export function initHome() {
     })
   }
 
+  const formatDuration = (totalSeconds: number) => {
+    const secs = Math.max(0, Math.floor(totalSeconds))
+    const hours = Math.floor(secs / 3600)
+    const mins = Math.floor((secs % 3600) / 60)
+    if (hours > 0) return `${hours}h ${mins}m`
+    return `${mins} min`
+  }
+
+  const updatePlaytimeUI = async () => {
+    const playtimeEl = document.getElementById('user-playtime')
+    if (!playtimeEl) return
+    try {
+      const stats = await system.getPlaytime()
+      if (stats.sessionStartedAt !== null) {
+        playtimeEl.textContent = t('playtime.active', {
+          session: formatDuration(stats.sessionSeconds),
+          total: formatDuration(stats.totalSeconds)
+        })
+      } else if (stats.totalSeconds > 0) {
+        const totalTxt = t('playtime.total', { total: formatDuration(stats.totalSeconds) })
+        const lastTxt = stats.lastSessionSeconds > 0 ? ` · ${t('playtime.last_session', { last: formatDuration(stats.lastSessionSeconds) })}` : ''
+        playtimeEl.textContent = `${totalTxt}${lastTxt}`
+      } else {
+        playtimeEl.textContent = ''
+      }
+    } catch {}
+  }
+
   initNotificationsBell()
 
   loadProfiles()
   updateServerStatus()
   loadNews()
+  updatePlaytimeUI()
+  setInterval(updatePlaytimeUI, 30_000)
 
   const setIndeterminate = (active: boolean) => {
     if (!progressBar || !progressPercent) return
@@ -202,6 +232,26 @@ export function initHome() {
     if (!selectedProfile) {
       logger.error(t('home.no_profile'))
       return
+    }
+
+    // Vérification de l'espace disque libre sur toutes les partitions avant de lancer/télécharger.
+    try {
+      const partitions = await system.getDiskSpace()
+      const gamePartition = partitions.find((p) => p.isGameDrive) ?? partitions[0]
+      if (gamePartition && gamePartition.freeGb < 2.5) {
+        const summary = partitions.map((p) => `${p.mount} : ${p.freeGb} Go libre / ${p.totalGb} Go`).join('\n')
+        const proceed = await Dialog.show<boolean>(
+          `Espace disque faible sur ${gamePartition.mount} (${gamePartition.freeGb} Go libre).\n\nPartitions détectées :\n${summary}\n\nContinuer quand même ?`,
+          [
+            { text: t('common.cancel'), type: 'cancel', action: async () => false },
+            { text: 'Continuer', type: 'danger', action: async () => true }
+          ],
+          'Espace disque faible'
+        )
+        if (!proceed) return
+      }
+    } catch (err) {
+      logger.warn('Disk space check failed (non-blocking):', err)
     }
 
     setIndeterminate(true)
@@ -309,20 +359,27 @@ Ready to launch the game with the following settings:
     if (progressLabel) progressLabel.innerText = ''
     if (progressPercent) progressPercent.innerText = ''
   })
-  game.crashReportResult(async ({ sent, enabled, error }) => {
+  game.crashReportResult(async ({ sent, enabled, error, diagnosis }) => {
+    const diagText = diagnosis ? `\n\n${t('crash.diagnosis', { title: diagnosis.title, advice: diagnosis.advice })}` : ''
     if (sent) {
-      pushNotification({ id: 'crash-sent', title: t('dialog.crash_title'), message: t('dialog.crash_sent') })
-      showToast(t('dialog.crash_sent'), 'success')
+      pushNotification({ id: 'crash-sent', title: t('dialog.crash_title'), message: `${t('dialog.crash_sent')}${diagText}` })
+      showToast(diagnosis ? `${t('dialog.crash_sent')} — ${diagnosis.title}` : t('dialog.crash_sent'), 'success')
+      if (diagnosis) {
+        await Dialog.show(`${t('dialog.crash_sent')}${diagText}`, [{ text: t('common.ok'), type: 'ok' }], t('dialog.crash_title'))
+      }
       return
     }
     if (enabled) {
       const msg = error ? `Échec de l'envoi du rapport de crash : ${error}` : "Échec de l'envoi du rapport de crash."
       logger.error(msg)
       showToast(msg, 'error')
+      if (diagnosis) {
+        await Dialog.show(`${msg}${diagText}`, [{ text: t('common.ok'), type: 'ok' }], t('dialog.crash_title'))
+      }
       return
     }
     const choice = await Dialog.show<string>(
-      t('dialog.crash_prompt'),
+      `${t('dialog.crash_prompt')}${diagText}`,
       [
         { text: t('dialog.dont_send'), type: 'cancel' },
         { text: t('dialog.always_send'), type: 'other', action: async () => 'always' },

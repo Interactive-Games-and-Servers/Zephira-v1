@@ -1,4 +1,4 @@
-import { ipcMain, BrowserWindow } from 'electron'
+import { ipcMain, BrowserWindow, Notification } from 'electron'
 import { Launcher } from 'eml-lib'
 import type { Account, IProfile } from 'eml-lib'
 import type { IGameSettings } from './settings'
@@ -9,6 +9,7 @@ import { attachStatsProvider } from './stats'
 import { maybeSendCrashReport } from './crash-reports'
 import { setActivity } from './discord'
 import { setGameSessionActive } from './session'
+import { startPlaytimeSession, endPlaytimeSession } from './playtime'
 
 // Défense en profondeur contre CVE-2026-114938 ("Java4Shell") : ces variables
 // d'environnement sont héritées par le process Java lancé par eml-lib et par
@@ -52,6 +53,36 @@ export function registerLauncherHandlers(mainWindow: BrowserWindow) {
     // anciennes JVM (Java 8/11) qui ne connaissent pas ces options.
     const java4ShellArgs: string[] = ['-XX:+IgnoreUnrecognizedVMOptions', '-XX:-UseBASE64Intrinsics']
 
+    // Arguments JVM optimisés (G1GC / Aikar) selon le profil de performances choisi.
+    const perfJvmArgs: string[] = (() => {
+      if (settings.perfProfile === 'light') {
+        return ['-XX:+UseG1GC', '-XX:+UnlockExperimentalVMOptions', '-XX:G1NewSizePercent=20', '-XX:MaxGCPauseMillis=50']
+      }
+      if (settings.perfProfile === 'balanced' || settings.perfProfile === 'ultra') {
+        return [
+          '-XX:+UseG1GC',
+          '-XX:+ParallelRefProcEnabled',
+          '-XX:MaxGCPauseMillis=200',
+          '-XX:+UnlockExperimentalVMOptions',
+          '-XX:+DisableExplicitGC',
+          '-XX:+AlwaysPreTouch',
+          '-XX:G1NewSizePercent=30',
+          '-XX:G1MaxNewSizePercent=40',
+          '-XX:G1HeapRegionSize=8M',
+          '-XX:G1ReservePercent=20',
+          '-XX:G1HeapWastePercent=5',
+          '-XX:G1MixedGCCountTarget=4',
+          '-XX:InitiatingHeapOccupancyPercent=15',
+          '-XX:G1MixedGCLiveThresholdPercent=90',
+          '-XX:G1RSetUpdatingPauseTimePercent=5',
+          '-XX:SurvivorRatio=32',
+          '-XX:+PerfDisableSharedMem',
+          '-XX:MaxTenuringThreshold=1'
+        ]
+      }
+      return []
+    })()
+
     const launcher = new Launcher({
       url: ADMINTOOL_URL,
       root: 'zephira',
@@ -63,7 +94,7 @@ export function registerLauncherHandlers(mainWindow: BrowserWindow) {
       },
       java: {
         ...resolvedJava,
-        args: java4ShellArgs
+        args: [...java4ShellArgs, ...perfJvmArgs]
       },
       memory: {
         min: +settings.memory.min * 1024,
@@ -95,6 +126,16 @@ export function registerLauncherHandlers(mainWindow: BrowserWindow) {
     launcher.on('download_end', (info) => {
       logger.log(`Downloaded ${info.downloaded.amount} files.`)
       mainWindow.webContents.send('game:download_end', info)
+      if (!mainWindow.isDestroyed() && !mainWindow.isFocused() && Notification.isSupported()) {
+        try {
+          new Notification({
+            title: 'Zephira Launcher',
+            body: 'Téléchargement du modpack terminé ! Lancement du jeu en cours...'
+          }).show()
+        } catch (err) {
+          logger.warn('[notification] Failed to show download notification:', err)
+        }
+      }
     })
 
     launcher.on('launch_install_loader', (loader) => {
@@ -191,6 +232,7 @@ export function registerLauncherHandlers(mainWindow: BrowserWindow) {
       mainWindow.webContents.send('game:launch_launch', info)
       setActivity({ state: 'Playing Zephira', details: info.minecraft?.version ?? 'Minecraft' })
       setGameSessionActive(true)
+      startPlaytimeSession()
       if (settings.launcherAction === 'hide') {
         setTimeout(() => mainWindow.minimize(), 5000)
       }
@@ -202,12 +244,14 @@ export function registerLauncherHandlers(mainWindow: BrowserWindow) {
     })
     launcher.on('launch_close', (code) => {
       setGameSessionActive(false)
+      endPlaytimeSession()
       logger.log(`Closed with code ${code}.`)
       mainWindow.webContents.send('game:launch_close', code)
     })
 
     launcher.on('launch_crash', async (crashData) => {
       setGameSessionActive(false)
+      endPlaytimeSession()
       logger.error(`Game crashed with code ${crashData.code}.`)
       mainWindow.webContents.send('game:launch_crash', { code: crashData.code, date: crashData.date })
       const result = await maybeSendCrashReport(launcher, crashData)

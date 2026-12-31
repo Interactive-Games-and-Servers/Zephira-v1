@@ -1,6 +1,8 @@
-import { contextBridge, ipcRenderer, IpcRendererEvent } from 'electron'
+import { contextBridge, ipcRenderer, webUtils, IpcRendererEvent } from 'electron'
 
-import type { IGameSettings, ISystemInfo } from './handlers/settings'
+import type { IGameSettings, ISystemInfo, DiskPartitionInfo, ScreenshotItem, PackItem, PackKind } from './handlers/settings'
+import type { PlaytimeStats } from './handlers/playtime'
+import type { CrashDiagnosis } from './handlers/crash-reports'
 import type { IAuthResponse } from './handlers/auth'
 import type { RssNewsItem } from './handlers/news'
 import type { UpdaterCheckResult, UpdaterInfo, UpdaterProgress } from './handlers/updater'
@@ -88,7 +90,7 @@ const rendererApi = {
     launchData: (callback: ProgressCallback<LauncherEvents['launch_data'][0]>) => bindEvent('game:launch_data', callback),
     launchClose: (callback: ProgressCallback<unknown>) => bindEvent('game:launch_close', callback),
     launchCrash: (callback: ProgressCallback<{ code: number; date: string }>) => bindEvent('game:launch_crash', callback),
-    crashReportResult: (callback: ProgressCallback<{ sent: boolean; enabled?: boolean; error?: string }>) => bindEvent('game:crash_report_result', callback),
+    crashReportResult: (callback: ProgressCallback<{ sent: boolean; enabled?: boolean; error?: string; diagnosis?: CrashDiagnosis | null }>) => bindEvent('game:crash_report_result', callback),
     launchDebug: (callback: ProgressCallback<LauncherEvents['launch_debug'][0]>) => bindEvent('game:launch_debug', callback),
     patchDebug: (callback: ProgressCallback<PatcherEvents['patch_debug'][0]>) => bindEvent('game:patch_debug', callback)
   },
@@ -142,13 +144,25 @@ const rendererApi = {
   system: {
     getInfo: (): Promise<ISystemInfo> => ipcRenderer.invoke('system:info'),
     openLogs: (): Promise<boolean> => ipcRenderer.invoke('system:open_logs'),
-    repairGame: (): Promise<{ success: boolean; deleted?: number; root?: string; error?: string }> => ipcRenderer.invoke('system:repair_game')
+    repairGame: (): Promise<{ success: boolean; deleted?: number; root?: string; error?: string }> => ipcRenderer.invoke('system:repair_game'),
+    getDiskSpace: (): Promise<DiskPartitionInfo[]> => ipcRenderer.invoke('system:disk_space'),
+    getPlaytime: (): Promise<PlaytimeStats> => ipcRenderer.invoke('system:get_playtime'),
+    getScreenshots: (): Promise<ScreenshotItem[]> => ipcRenderer.invoke('system:get_screenshots'),
+    openScreenshots: (): Promise<boolean> => ipcRenderer.invoke('system:open_screenshots'),
+    openScreenshotFile: (filePath: string): Promise<boolean> => ipcRenderer.invoke('system:open_screenshot_file', filePath),
+    readScreenshotDataUrl: (filePath: string): Promise<string | null> => ipcRenderer.invoke('system:read_screenshot_data_url', filePath),
+    copyScreenshot: (filePath: string): Promise<boolean> => ipcRenderer.invoke('system:copy_screenshot', filePath),
+    deleteScreenshot: (filePath: string): Promise<boolean> => ipcRenderer.invoke('system:delete_screenshot', filePath),
+    listPacks: (kind: PackKind): Promise<PackItem[]> => ipcRenderer.invoke('system:list_packs', kind),
+    openPacksFolder: (kind: PackKind): Promise<boolean> => ipcRenderer.invoke('system:open_packs_folder', kind),
+    addPackFile: (kind: PackKind, sourcePath: string): Promise<{ success: boolean; error?: string }> => ipcRenderer.invoke('system:add_pack_file', kind, sourcePath),
+    deletePackFile: (kind: PackKind, filePath: string): Promise<boolean> => ipcRenderer.invoke('system:delete_pack_file', kind, filePath),
+    getPathForFile: (file: File): string => webUtils.getPathForFile(file)
   },
 
   crash: {
     sendPending: (): Promise<{ success: boolean; error?: string }> => ipcRenderer.invoke('crash:send-pending'),
-    discardPending: (): Promise<{ success: boolean }> => ipcRenderer.invoke('crash:discard-pending'),
-    sendTest: (): Promise<{ success: boolean; error?: string }> => ipcRenderer.invoke('crash:send-test')
+    discardPending: (): Promise<{ success: boolean }> => ipcRenderer.invoke('crash:discard-pending')
   },
 
   updater: {

@@ -136,6 +136,7 @@
               <div class="user-details">
                 <span id="user-name">Undefined</span>
                 <span class="rank-badge">Member</span>
+                <span id="user-playtime" style="font-size:12px;color:var(--text-dim);margin-top:2px;"></span>
               </div>
             </div>
 
@@ -237,6 +238,8 @@
               <button class="btn nav-btn active" data-tab="game"><i class="fa-solid fa-gamepad"></i><span>Game</span></button>
               <!-- <button class="btn nav-btn" data-tab="skin"><i class="fa-solid fa-images"></i><span>Skin</span></button> -->
               <button class="btn nav-btn" data-tab="patch"><i class="fa-solid fa-shield-halved"></i><span>Patch</span></button>
+              <button class="btn nav-btn" data-tab="screenshots"><i class="fa-solid fa-camera"></i><span id="nav-label-screenshots">Captures</span></button>
+              <button class="btn nav-btn" data-tab="packs"><i class="fa-solid fa-box-archive"></i><span id="nav-label-packs">Packs</span></button>
               <button class="btn nav-btn" data-tab="account"><i class="fa-solid fa-gears"></i><span>Account</span></button>
               <button class="btn nav-btn" data-tab="privacy"><i class="fa-solid fa-lock"></i><span>Privacy</span></button>
             </nav>
@@ -263,6 +266,14 @@
                   <span id="ram-max-label">8 GB</span>
                 </div>
                 <button id="btn-ram-auto" class="btn btn-secondary" style="margin-top:8px;"><i class="fa-solid fa-wand-magic-sparkles"></i><span id="label-ram-auto">Auto</span></button>
+                <div style="margin-top:12px;">
+                  <div id="perf-profiles-title" style="font-size:13px;color:var(--text-muted);margin-bottom:6px;">Profil de performances (G1GC / Aikar)</div>
+                  <div id="perf-profiles" style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <button type="button" class="btn btn-secondary perf-profile-btn" data-profile="light" style="padding:6px 12px;">Léger</button>
+                    <button type="button" class="btn btn-secondary perf-profile-btn" data-profile="balanced" style="padding:6px 12px;">Équilibré</button>
+                    <button type="button" class="btn btn-secondary perf-profile-btn" data-profile="ultra" style="padding:6px 12px;">Ultra</button>
+                  </div>
+                </div>
               </div>
 
               <div class="setting-group">
@@ -345,6 +356,74 @@
               <div id="patches-list" style="display:flex;flex-direction:column;gap:8px;"></div>
             </section>
 
+            <section id="tab-screenshots" class="tab-content">
+              <div id="screenshots-gallery-view">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;">
+                  <h3 id="screenshots-title" style="margin:0;">Captures d'écran récentes</h3>
+                  <button type="button" id="btn-open-screenshots" class="btn btn-secondary">
+                    <i class="fa-fw fa-solid fa-folder-open"></i><span id="label-open-screenshots">Ouvrir le dossier</span>
+                  </button>
+                </div>
+                <p id="screenshots-hint" style="margin:0 0 12px;font-size:12px;color:var(--text-dim);">Clic simple : aperçu intégré · Double-clic : ouvrir le fichier · Flèches / Échap</p>
+                <div id="screenshots-gallery" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;"></div>
+              </div>
+
+              <div id="screenshot-viewer" class="hidden" style="display:none;flex-direction:column;gap:12px;background:linear-gradient(180deg,rgba(26,37,64,0.92),rgba(17,26,46,0.95));border:1px solid var(--line-strong);border-radius:var(--radius-lg);clip-path:var(--notch-clip);padding:16px;box-shadow:var(--shadow-lg);">
+                <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+                  <button type="button" id="btn-screenshot-back" class="btn btn-secondary" title="Retour aux captures" style="padding:6px 12px;flex-shrink:0;">
+                    <i class="fa-solid fa-arrow-left"></i>
+                  </button>
+                  <span id="screenshot-viewer-title" style="font-size:14px;font-weight:700;color:var(--text-main);text-shadow:var(--text-shadow);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;"></span>
+                  <button type="button" id="btn-screenshot-copy" class="btn btn-secondary" title="Copier l'image" style="padding:6px 12px;flex-shrink:0;">
+                    <i class="fa-solid fa-copy"></i>
+                  </button>
+                  <button type="button" id="btn-screenshot-open-external" class="btn btn-secondary" title="Ouvrir le fichier" style="padding:6px 12px;flex-shrink:0;">
+                    <i class="fa-solid fa-up-right-from-square"></i>
+                  </button>
+                  <button type="button" id="btn-screenshot-delete" class="btn btn-danger" title="Supprimer" style="padding:6px 12px;flex-shrink:0;">
+                    <i class="fa-solid fa-trash"></i>
+                  </button>
+                </div>
+                <div style="position:relative;display:flex;align-items:center;justify-content:center;background:var(--surface-sunken);border:1px solid var(--line);border-radius:var(--radius);padding:10px;min-height:240px;max-height:460px;overflow:hidden;">
+                  <button type="button" id="btn-screenshot-prev" class="btn btn-secondary" title="Précédent" style="position:absolute;left:10px;top:50%;transform:translateY(-50%);padding:8px 10px;z-index:2;">
+                    <i class="fa-solid fa-chevron-left"></i>
+                  </button>
+                  <img id="screenshot-viewer-img" src="" alt="Capture d'écran" style="max-width:100%;max-height:440px;object-fit:contain;border-radius:3px;" />
+                  <button type="button" id="btn-screenshot-next" class="btn btn-secondary" title="Suivant" style="position:absolute;right:10px;top:50%;transform:translateY(-50%);padding:8px 10px;z-index:2;">
+                    <i class="fa-solid fa-chevron-right"></i>
+                  </button>
+                </div>
+              </div>
+            </section>
+
+            <section id="tab-packs" class="tab-content">
+              <div class="setting-group" style="margin-bottom:20px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px;">
+                  <h3 id="packs-resource-title" style="margin:0;">Packs de ressources</h3>
+                  <button type="button" id="btn-open-resourcepacks" class="btn btn-secondary" style="padding:6px 12px;">
+                    <i class="fa-fw fa-solid fa-folder-open"></i><span id="label-open-resourcepacks">Ouvrir le dossier</span>
+                  </button>
+                </div>
+                <div id="dropzone-resourcepacks" data-kind="resourcepacks" style="border:1px dashed var(--line-strong);border-radius:var(--radius);padding:14px;text-align:center;color:var(--text-muted);font-size:13px;background:var(--surface-sunken);margin-bottom:10px;transition:border-color 0.15s,background-color 0.15s;">
+                  <i class="fa-solid fa-file-zipper" style="margin-right:6px;"></i><span class="packs-drop-hint">Glissez-déposez un fichier .zip ici pour l'ajouter</span>
+                </div>
+                <div id="list-resourcepacks" style="display:flex;flex-direction:column;gap:6px;"></div>
+              </div>
+
+              <div class="setting-group">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px;">
+                  <h3 id="packs-shader-title" style="margin:0;">Shaders</h3>
+                  <button type="button" id="btn-open-shaderpacks" class="btn btn-secondary" style="padding:6px 12px;">
+                    <i class="fa-fw fa-solid fa-folder-open"></i><span id="label-open-shaderpacks">Ouvrir le dossier</span>
+                  </button>
+                </div>
+                <div id="dropzone-shaderpacks" data-kind="shaderpacks" style="border:1px dashed var(--line-strong);border-radius:var(--radius);padding:14px;text-align:center;color:var(--text-muted);font-size:13px;background:var(--surface-sunken);margin-bottom:10px;transition:border-color 0.15s,background-color 0.15s;">
+                  <i class="fa-solid fa-file-zipper" style="margin-right:6px;"></i><span class="packs-drop-hint">Glissez-déposez un fichier .zip ici pour l'ajouter</span>
+                </div>
+                <div id="list-shaderpacks" style="display:flex;flex-direction:column;gap:6px;"></div>
+              </div>
+            </section>
+
             <section id="tab-account" class="tab-content">
               <h3 id="tab-account-title">Account management</h3>
 
@@ -380,7 +459,6 @@
                   <button id="btn-check-updates" class="btn btn-secondary"><i class="fa-fw fa-solid fa-download"></i><span id="label-check-updates">Check for updates</span></button>
                   <button id="btn-open-logs" class="btn btn-secondary" style="margin-top:8px;"><i class="fa-fw fa-solid fa-folder-open"></i><span id="label-open-logs">Open logs</span></button>
                   <button id="btn-repair-game" class="btn btn-danger" style="margin-top:8px;"><i class="fa-fw fa-solid fa-wrench"></i><span id="label-repair-game">Repair game files</span></button>
-                  <button id="btn-test-crash" class="btn btn-secondary" style="margin-top:8px;"><i class="fa-fw fa-solid fa-bug"></i><span>Tester Crash Report (temp)</span></button>
                   <p id="update-status" style="margin-top: 0.5rem; font-size: 0.85rem; opacity: 0.8;"></p>
                 </div>
               </div>

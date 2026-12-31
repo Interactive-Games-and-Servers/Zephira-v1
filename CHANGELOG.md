@@ -1,5 +1,49 @@
 # Changelog — Zephira Launcher
 
+## [1.0.20] - 2026-12-31
+### Corrigé
+- Glisser-déposer des fichiers `.zip` dans **Paramètres → Packs** : utilisation de `webUtils.getPathForFile(file)` (obligatoire sur Electron 32+/45 où `file.path` n'est plus exposé).
+
+## [1.0.19] - 2026-12-31
+### Ajouté
+- Extraction automatique du **logo** (`pack.png` / `logo.png` / `icon.png`) et du **nom** (`pack.mcmeta` / `shaders.properties`) directement depuis les fichiers `.zip` des packs de ressources et shaders, sans dépendance externe.
+
+## [1.0.18] - 2026-12-31
+### Ajouté
+- **Navigation clavier et flèches** (`←` / `→` / `Échap`) dans le lecteur intégré des captures d'écran.
+- Boutons **Copier l'image** et **Supprimer** (avec confirmation) directement dans le lecteur intégré.
+- Nouvel onglet **Paramètres → Packs** : mini-listes des **packs de ressources** et **shaders** avec ajout de `.zip` par **glisser-déposer** et suppression.
+- **Historique de la dernière session** ajouté à l'affichage du temps de jeu (*ex. « Dernière session : 42 min »*).
+- Traduction complète **FR / EN** (`public/locales/fr.json` & `en.json`) pour Captures, Packs, Profils de performances, Temps de jeu et Diagnostic de crash.
+
+## [1.0.17] - 2026-12-31
+### Retiré
+- Suppression des filtres de tri, tags de catégorie et badge « Nouveau » sur les actualités.
+
+## [1.0.16] - 2026-12-31
+### Retiré
+- Suppression du bouton « Vérifier la connexion » et du handler associé.
+
+## [1.0.15] - 2026-12-31
+### Ajouté
+- **Lecteur de captures intégré** au thème *Cristal et ciel de Zephira* : clic simple pour afficher la capture en plein format avec flèche de retour en haut à gauche, double-clic pour ouvrir le fichier avec l'application par défaut du système.
+
+## [1.0.14] - 2026-12-31
+### Ajouté
+- Mini-galerie des **captures d'écran** récentes dans **Paramètres → Captures** avec ouverture directe du fichier ou du dossier.
+- **Profils de performances en 1 clic** (**Léger / Équilibré / Ultra**) ajustant automatiquement la RAM et des arguments JVM optimisés (**G1GC / Aikar**).
+- Vérification de l'**espace disque libre sur toutes les partitions** avant le téléchargement/lancement du jeu avec avertissement clair si `< 2,5 Go`.
+- Bouton **« Vérifier la connexion »** affichant la latence **AdminTool** et **Serveur** en `ms` sans exposer l'IP.
+- **Temps de jeu** (session en cours + total cumulé localement) affiché dans la carte du profil.
+- **Actualités enrichies** avec filtres par catégorie (**Toutes / Mises à jour / Events / Maintenances**) et badge **Nouveau** pour les articles non lus.
+- **Notification système native** lorsque le téléchargement du modpack est terminé (si la fenêtre est en arrière-plan).
+- **Diagnostic automatique des crashs** (`OutOfMemoryError`, RAM trop élevée, Java incompatible, erreur pilote GPU/OpenGL, conflit de mod) avec conseil actionnable dans la popup.
+
+## [1.0.13] - 2026-12-31
+### Modifié
+- Suppression du bouton temporaire de test des rapports de crash (le signalement automatique lors d'un vrai crash reste actif).
+- CircleCI réutilise désormais la version de Node.js préinstallée sur les runners Windows et macOS si elle est `>= 22.12.0` (builds plus rapides).
+
 ## [1.0.12] - 2026-12-31
 ### Ajouté
 - Job CircleCI `check-build` (`resource_class: small`) qui bloque les builds Windows/Linux/macOS si la compilation TypeScript/Vite échoue.
