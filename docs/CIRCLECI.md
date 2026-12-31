@@ -8,11 +8,11 @@ Le projet compile et distribue **Zephira Launcher** exclusivement via **CircleCI
 1. **`build-branches`** : déclenché à chaque push sur `main` ou `master` (ignore les tags).
    - Lance en parallèle : `build-linux`, `build-windows`, `build-macos`.
    - Conserve les binaires en **artefacts téléchargeables** dans CircleCI.
-   - Ne crée aucune GitHub Release.
+   - Exécute **`publish-continuous`** uniquement si les **3 compilations réussissent** : met à jour la pré-release GitHub **`continuous`** utilisée par `electron/handlers/updater.ts` (`ZephiraLauncher-Setup-win-x64.exe`, `ZephiraLauncher-mac-x64.dmg`, `ZephiraLauncher-mac-arm64.dmg`, `ZephiraLauncher-linux-x86_64.AppImage`, `commit-sha.txt`).
 2. **`release`** : déclenché uniquement lors du push d'un tag `v*` (ex. `v1.0.6`).
    - Lance en parallèle : `build-linux`, `build-windows`, `build-macos`.
    - Exécute **`publish-release`** uniquement si les **3 compilations réussissent** (aucune release incomplète n'est publiée).
-   - Publie la GitHub Release avec `scripts/ci-publish-release.mjs`.
+   - Publie la GitHub Release versionnée avec `scripts/ci-publish-release.mjs`.
 
 ### Environnements natifs & formats générés
 | Job | Environnement CircleCI | Commande | Artefacts conservés |

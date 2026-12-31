@@ -1,12 +1,20 @@
 // Publie une GitHub Release complète à partir des artefacts produits par CircleCI
 // pour les trois plateformes natives (Windows, Linux, macOS).
 //
+// Modes :
+//   - Par défaut (tags v*) : crée/met à jour la release versionnée CIRCLE_TAG avec les
+//     noms de fichiers d'origine (.exe, .AppImage, .deb, .dmg, .zip, .blockmap, latest*.yml).
+//   - --continuous (push sur main) : met à jour la pré-release "continuous" avec les
+//     noms fixes attendus par electron/handlers/updater.ts + commit-sha.txt.
+//
 // Variables d'environnement :
-//   - GH_TOKEN    : (obligatoire) Personal Access Token GitHub avec accès écriture sur les Releases
-//   - CIRCLE_TAG  : (obligatoire) tag de version déclencheur (ex: v1.0.5)
+//   - GH_TOKEN     : (obligatoire) Personal Access Token GitHub avec accès écriture sur les Releases
+//   - CIRCLE_TAG   : (obligatoire hors --continuous) tag de version déclencheur (ex: v1.0.5)
+//   - CIRCLE_SHA1  : (utilisé en --continuous) SHA du commit compilé (fallback: git rev-parse HEAD)
 //
 // Options :
-//   - --dry-run   : vérifie les artefacts et les notes de version sans appeler l'API GitHub
+//   - --continuous : publie vers la pré-release "continuous"
+//   - --dry-run    : vérifie les artefacts et les notes de version sans appeler l'API GitHub
 
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
@@ -22,21 +30,23 @@ const API = `https://api.github.com/repos/${OWNER}/${REPO}`
 const UPLOADS = `https://uploads.github.com/repos/${OWNER}/${REPO}`
 
 const dryRun = process.argv.includes('--dry-run')
-const tag = (process.env.CIRCLE_TAG || '').trim()
+const isContinuous = process.argv.includes('--continuous')
+const tag = isContinuous ? 'continuous' : (process.env.CIRCLE_TAG || '').trim()
 const token = (process.env.GH_TOKEN || '').trim()
 
-if (!tag) {
-  console.error('ERREUR : CIRCLE_TAG est manquant. Ce script doit être exécuté sur un tag v*.')
-  process.exit(1)
-}
-
-if (!/^v/.test(tag)) {
-  console.error(`ERREUR : tag invalide (${tag}). Un tag de version commençant par "v" est requis.`)
-  process.exit(1)
+if (!isContinuous) {
+  if (!tag) {
+    console.error('ERREUR : CIRCLE_TAG est manquant. Ce script doit être exécuté sur un tag v* (ou avec --continuous).')
+    process.exit(1)
+  }
+  if (!/^v/.test(tag)) {
+    console.error(`ERREUR : tag invalide (${tag}). Un tag de version commençant par "v" est requis.`)
+    process.exit(1)
+  }
 }
 
 if (!dryRun && !token) {
-  console.error('ERREUR : GH_TOKEN est manquant dans les variables d\'environnement CircleCI.')
+  console.error("ERREUR : GH_TOKEN est manquant dans les variables d'environnement CircleCI.")
   process.exit(1)
 }
 
@@ -51,32 +61,23 @@ function listPlatformFiles(subdir) {
     .sort((a, b) => a.name.localeCompare(b.name))
 }
 
-function validateArtifacts() {
+function getCommitSha() {
+  const envSha = (process.env.CIRCLE_SHA1 || '').trim()
+  if (envSha) return envSha
+  return execFileSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf-8' }).trim()
+}
+
+function collectVersionedAssets() {
   const windowsFiles = listPlatformFiles('windows')
   const linuxFiles = listPlatformFiles('linux')
   const macosFiles = listPlatformFiles('macos')
 
   const checks = [
-    {
-      label: 'Windows (.exe)',
-      ok: windowsFiles.some((f) => f.name.toLowerCase().endsWith('.exe'))
-    },
-    {
-      label: 'Linux (.AppImage)',
-      ok: linuxFiles.some((f) => f.name.toLowerCase().endsWith('.appimage'))
-    },
-    {
-      label: 'Linux (.deb)',
-      ok: linuxFiles.some((f) => f.name.toLowerCase().endsWith('.deb'))
-    },
-    {
-      label: 'macOS (.dmg)',
-      ok: macosFiles.some((f) => f.name.toLowerCase().endsWith('.dmg'))
-    },
-    {
-      label: 'macOS (.zip)',
-      ok: macosFiles.some((f) => f.name.toLowerCase().endsWith('.zip'))
-    }
+    { label: 'Windows (.exe)', ok: windowsFiles.some((f) => f.name.toLowerCase().endsWith('.exe')) },
+    { label: 'Linux (.AppImage)', ok: linuxFiles.some((f) => f.name.toLowerCase().endsWith('.appimage')) },
+    { label: 'Linux (.deb)', ok: linuxFiles.some((f) => f.name.toLowerCase().endsWith('.deb')) },
+    { label: 'macOS (.dmg)', ok: macosFiles.some((f) => f.name.toLowerCase().endsWith('.dmg')) },
+    { label: 'macOS (.zip)', ok: macosFiles.some((f) => f.name.toLowerCase().endsWith('.zip')) }
   ]
 
   const missing = checks.filter((c) => !c.ok)
@@ -86,7 +87,50 @@ function validateArtifacts() {
     process.exit(1)
   }
 
-  return [...windowsFiles, ...linuxFiles, ...macosFiles]
+  return [...windowsFiles, ...linuxFiles, ...macosFiles].map((f) => ({
+    name: f.name,
+    path: f.path
+  }))
+}
+
+function collectContinuousAssets() {
+  const windowsFiles = listPlatformFiles('windows')
+  const linuxFiles = listPlatformFiles('linux')
+  const macosFiles = listPlatformFiles('macos')
+
+  const winExe = windowsFiles.find((f) => f.name.toLowerCase().endsWith('.exe'))
+  const macArm64Dmg = macosFiles.find(
+    (f) => f.name.toLowerCase().endsWith('.dmg') && f.name.toLowerCase().includes('arm64')
+  )
+  const macX64Dmg = macosFiles.find(
+    (f) => f.name.toLowerCase().endsWith('.dmg') && !f.name.toLowerCase().includes('arm64')
+  )
+  const linuxAppImage = linuxFiles.find(
+    (f) => f.name.toLowerCase().endsWith('.appimage') && !f.name.toLowerCase().includes('arm64')
+  ) || linuxFiles.find((f) => f.name.toLowerCase().endsWith('.appimage'))
+
+  const checks = [
+    { label: 'Windows (ZephiraLauncher-Setup-win-x64.exe)', file: winExe },
+    { label: 'macOS arm64 (ZephiraLauncher-mac-arm64.dmg)', file: macArm64Dmg },
+    { label: 'macOS x64 (ZephiraLauncher-mac-x64.dmg)', file: macX64Dmg },
+    { label: 'Linux (ZephiraLauncher-linux-x86_64.AppImage)', file: linuxAppImage }
+  ]
+
+  const missing = checks.filter((c) => !c.file)
+  if (missing.length > 0) {
+    console.error('ERREUR : artefacts incomplets pour la release continuous, publication annulée :')
+    for (const m of missing) console.error(`  - manquant : ${m.label}`)
+    process.exit(1)
+  }
+
+  const sha = getCommitSha()
+  return [
+    { name: 'ZephiraLauncher-Setup-win-x64.exe', path: winExe.path },
+    { name: 'ZephiraLauncher-mac-arm64.dmg', path: macArm64Dmg.path },
+    { name: 'ZephiraLauncher-mac-x64.dmg', path: macX64Dmg.path },
+    { name: 'ZephiraLauncher-linux-x86_64.AppImage', path: linuxAppImage.path },
+    { name: 'commit-sha.txt', buffer: Buffer.from(`${sha}\n`, 'utf-8') }
+  ]
 }
 
 function extractChangelogNotes(tagName) {
@@ -119,6 +163,14 @@ function extractTagMessage(tagName) {
 }
 
 function resolveReleaseNotes(tagName) {
+  if (isContinuous) {
+    const sha = getCommitSha()
+    return {
+      body: `Build continu généré automatiquement par CircleCI depuis le commit \`${sha.slice(0, 12)}\`.`,
+      generateReleaseNotes: false,
+      source: `commit ${sha.slice(0, 12)}`
+    }
+  }
   const fromChangelog = extractChangelogNotes(tagName)
   if (fromChangelog) {
     return { body: fromChangelog, generateReleaseNotes: false, source: 'CHANGELOG.md' }
@@ -152,7 +204,11 @@ async function ensureRelease(tagName, notes) {
       const patched = await ghFetch(`${API}/releases/${rel.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ body: notes.body, draft: false })
+        body: JSON.stringify({
+          body: notes.body,
+          draft: false,
+          prerelease: isContinuous ? true : rel.prerelease
+        })
       })
       if (patched.ok) return patched.json()
     }
@@ -165,9 +221,9 @@ async function ensureRelease(tagName, notes) {
 
   const payload = {
     tag_name: tagName,
-    name: `${pkg.productName || pkg.name} ${tagName}`,
+    name: isContinuous ? 'Continuous build' : `${pkg.productName || pkg.name} ${tagName}`,
     draft: false,
-    prerelease: /-(alpha|beta|rc)/i.test(tagName),
+    prerelease: isContinuous ? true : /-(alpha|beta|rc)/i.test(tagName),
     generate_release_notes: notes.generateReleaseNotes
   }
   if (notes.body) payload.body = notes.body
@@ -185,21 +241,21 @@ async function ensureRelease(tagName, notes) {
   return rel
 }
 
-async function uploadAsset(release, file) {
-  const existing = (release.assets || []).find((a) => a.name === file.name)
+async function uploadAsset(release, asset) {
+  const existing = (release.assets || []).find((a) => a.name === asset.name)
   if (existing) {
     const del = await ghFetch(`${API}/releases/assets/${existing.id}`, { method: 'DELETE' })
     if (!del.ok) {
-      throw new Error(`Suppression de l'ancien asset ${file.name} échouée : HTTP ${del.status}`)
+      throw new Error(`Suppression de l'ancien asset ${asset.name} échouée : HTTP ${del.status}`)
     }
     release.assets = release.assets.filter((a) => a.id !== existing.id)
   }
 
-  const data = readFileSync(file.path)
+  const data = asset.buffer ? asset.buffer : readFileSync(asset.path)
   const sizeMb = (data.length / 1024 / 1024).toFixed(1)
-  console.log(`→ Envoi de ${file.name} (${sizeMb} MB)...`)
+  console.log(`→ Envoi de ${asset.name} (${sizeMb} MB)...`)
   const res = await ghFetch(
-    `${UPLOADS}/releases/${release.id}/assets?name=${encodeURIComponent(file.name)}`,
+    `${UPLOADS}/releases/${release.id}/assets?name=${encodeURIComponent(asset.name)}`,
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/octet-stream' },
@@ -207,21 +263,22 @@ async function uploadAsset(release, file) {
     }
   )
   if (!res.ok) {
-    throw new Error(`Envoi de ${file.name} échoué : HTTP ${res.status} ${await res.text()}`)
+    throw new Error(`Envoi de ${asset.name} échoué : HTTP ${res.status} ${await res.text()}`)
   }
-  console.log(`✓ ${file.name} envoyé`)
+  console.log(`✓ ${asset.name} envoyé`)
 }
 
 async function main() {
-  const files = validateArtifacts()
+  const assets = isContinuous ? collectContinuousAssets() : collectVersionedAssets()
   const notes = resolveReleaseNotes(tag)
 
-  console.log(`Publication de ${OWNER}/${REPO} — tag ${tag}`)
+  console.log(`Publication de ${OWNER}/${REPO} — ${isContinuous ? 'continuous (pré-release)' : `tag ${tag}`}`)
   console.log(`Source des notes de version : ${notes.source}`)
-  console.log(`Artefacts à publier (${files.length}) :`)
-  for (const f of files) {
-    const sizeMb = (statSync(f.path).size / 1024 / 1024).toFixed(1)
-    console.log(`  - ${f.name} (${sizeMb} MB)`)
+  console.log(`Artefacts à publier (${assets.length}) :`)
+  for (const a of assets) {
+    const size = a.buffer ? a.buffer.length : statSync(a.path).size
+    const sizeMb = (size / 1024 / 1024).toFixed(1)
+    console.log(`  - ${a.name} (${sizeMb} MB)`)
   }
 
   if (dryRun) {
@@ -230,8 +287,8 @@ async function main() {
   }
 
   const release = await ensureRelease(tag, notes)
-  for (const f of files) {
-    await uploadAsset(release, f)
+  for (const a of assets) {
+    await uploadAsset(release, a)
   }
 
   console.log(`\n✓ Publication terminée : https://github.com/${OWNER}/${REPO}/releases/tag/${tag}`)

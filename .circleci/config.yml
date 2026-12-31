@@ -316,6 +316,20 @@ jobs:
           paths:
             - macos
 
+  publish-continuous:
+    docker:
+      - image: cimg/node:22.14.0
+    resource_class: medium
+    steps:
+      - checkout
+
+      - attach_workspace:
+          at: artifacts
+
+      - run:
+          name: Publish continuous GitHub Release (auto-updater)
+          command: node scripts/ci-publish-release.mjs --continuous
+
   publish-release:
     docker:
       - image: cimg/node:22.14.0
@@ -350,6 +364,18 @@ workflows:
             tags:
               ignore: /.*/
       - build-macos:
+          filters:
+            branches:
+              only:
+                - main
+                - master
+            tags:
+              ignore: /.*/
+      - publish-continuous:
+          requires:
+            - build-linux
+            - build-windows
+            - build-macos
           filters:
             branches:
               only:

@@ -8,10 +8,60 @@ import logger from 'electron-log/main'
 const GH_OWNER = 'Interactive-Games-and-Servers'
 const GH_REPO = 'Zephira-v1'
 const GH_API_COMMIT = `https://api.github.com/repos/${GH_OWNER}/${GH_REPO}/commits/main`
+const CIRCLECI_API = 'https://circleci.com/api/v2'
+const CIRCLECI_PROJECT_SLUG = `gh/${GH_OWNER}/${GH_REPO}`
 const CONTINUOUS_TAG = 'continuous'
 const COMMIT_ASSET = 'commit-sha.txt'
 
-/** Stable installer asset per platform, as published by the continuous workflow. */
+interface CircleCIPipelineItem {
+  id: string
+  vcs?: { revision?: string }
+}
+
+interface CircleCIWorkflowItem {
+  id: string
+  name: string
+  status: string
+}
+
+interface CircleCIJobItem {
+  id: string
+  name: string
+  status: string
+  job_number?: number
+}
+
+interface CircleCIArtifactItem {
+  path: string
+  url: string
+}
+
+interface ResolvedArtifact {
+  source: 'circleci' | 'github-continuous'
+  url: string
+  fileName: string
+}
+
+function getCircleCIJobName(): string {
+  if (process.platform === 'win32') return 'build-windows'
+  if (process.platform === 'darwin') return 'build-macos'
+  return 'build-linux'
+}
+
+function matchesCurrentPlatformArtifact(artifactPath: string): boolean {
+  const lower = artifactPath.toLowerCase()
+  if (process.platform === 'win32') {
+    return lower.endsWith('.exe')
+  }
+  if (process.platform === 'darwin') {
+    if (!lower.endsWith('.dmg')) return false
+    return process.arch === 'arm64' ? lower.includes('arm64') : !lower.includes('arm64')
+  }
+  if (!lower.endsWith('.appimage')) return false
+  return process.arch === 'arm64' ? lower.includes('arm64') : !lower.includes('arm64')
+}
+
+/** Stable installer asset per platform, as published by the continuous release (fallback). */
 function getStableAssetName(): string {
   if (process.platform === 'win32') return 'ZephiraLauncher-Setup-win-x64.exe'
   if (process.platform === 'darwin') {
@@ -166,7 +216,71 @@ async function getLatestSha(): Promise<string | null> {
   }
 }
 
-/** SHA the CI embedded in the continuous installer. Null when not published yet. */
+/** Resolves the CircleCI native build artifact URL for a specific main commit SHA. */
+async function getCircleCIArtifactForCommit(commitSha: string): Promise<ResolvedArtifact | null> {
+  try {
+    const headers = { Accept: 'application/json', 'User-Agent': 'Zephira-Games-Launcher' }
+    const pipelinesRes = await fetchWithTimeout(
+      `${CIRCLECI_API}/project/${CIRCLECI_PROJECT_SLUG}/pipeline?branch=main`,
+      API_TIMEOUT_MS,
+      { headers }
+    )
+    if (!pipelinesRes.ok) {
+      logger.warn(`[updater] CircleCI pipelines API returned HTTP ${pipelinesRes.status}`)
+      return null
+    }
+    const pipelinesData = (await pipelinesRes.json()) as { items?: CircleCIPipelineItem[] }
+    const pipeline = (pipelinesData.items ?? []).find(
+      (p) => p.vcs?.revision?.toLowerCase() === commitSha.toLowerCase()
+    )
+    if (!pipeline) return null
+
+    const wfRes = await fetchWithTimeout(`${CIRCLECI_API}/pipeline/${pipeline.id}/workflow`, API_TIMEOUT_MS, { headers })
+    if (!wfRes.ok) {
+      logger.warn(`[updater] CircleCI workflow API returned HTTP ${wfRes.status}`)
+      return null
+    }
+    const wfData = (await wfRes.json()) as { items?: CircleCIWorkflowItem[] }
+    const workflow = (wfData.items ?? []).find((w) => w.name === 'build-branches') ?? wfData.items?.[0]
+    if (!workflow) return null
+
+    const jobsRes = await fetchWithTimeout(`${CIRCLECI_API}/workflow/${workflow.id}/job`, API_TIMEOUT_MS, { headers })
+    if (!jobsRes.ok) {
+      logger.warn(`[updater] CircleCI jobs API returned HTTP ${jobsRes.status}`)
+      return null
+    }
+    const jobsData = (await jobsRes.json()) as { items?: CircleCIJobItem[] }
+    const targetJobName = getCircleCIJobName()
+    const job = (jobsData.items ?? []).find(
+      (j) => j.name === targetJobName && j.status === 'success' && typeof j.job_number === 'number'
+    )
+    if (!job || typeof job.job_number !== 'number') return null
+
+    const artRes = await fetchWithTimeout(
+      `${CIRCLECI_API}/project/${CIRCLECI_PROJECT_SLUG}/${job.job_number}/artifacts`,
+      API_TIMEOUT_MS,
+      { headers }
+    )
+    if (!artRes.ok) {
+      logger.warn(`[updater] CircleCI artifacts API returned HTTP ${artRes.status}`)
+      return null
+    }
+    const artData = (await artRes.json()) as { items?: CircleCIArtifactItem[] }
+    const match = (artData.items ?? []).find((a) => matchesCurrentPlatformArtifact(a.path))
+    if (!match) return null
+
+    return {
+      source: 'circleci',
+      url: match.url,
+      fileName: path.basename(match.path)
+    }
+  } catch (err) {
+    logger.warn('[updater] Cannot resolve CircleCI artifact:', err)
+    return null
+  }
+}
+
+/** SHA the CI embedded in the continuous installer (fallback). Null when not published yet. */
 async function getContinuousSha(): Promise<string | null> {
   try {
     const res = await fetchWithTimeout(
@@ -179,6 +293,23 @@ async function getContinuousSha(): Promise<string | null> {
   } catch {
     return null
   }
+}
+
+async function resolveInstallerArtifact(commitSha: string): Promise<ResolvedArtifact | null> {
+  const fromCircleCI = await getCircleCIArtifactForCommit(commitSha)
+  if (fromCircleCI) return fromCircleCI
+
+  const continuousSha = await getContinuousSha()
+  if (continuousSha && continuousSha === commitSha) {
+    const assetName = getStableAssetName()
+    return {
+      source: 'github-continuous',
+      url: `https://github.com/${GH_OWNER}/${GH_REPO}/releases/download/${CONTINUOUS_TAG}/${assetName}`,
+      fileName: assetName
+    }
+  }
+
+  return null
 }
 
 function sendProgress(mainWindow: BrowserWindow, mode: UpdaterMode, transferred: number, total: number, speed: number) {
@@ -222,12 +353,9 @@ export function registerUpdaterHandlers(mainWindow: BrowserWindow) {
     }
 
     if (mode === 'prod') {
-      // Only offer the update when CI has actually built this commit.
-      const built = await getContinuousSha()
-      if (!built) {
-        return { updateAvailable: false, current, latest, mode, reason: 'build-pending' }
-      }
-      if (built !== latest) {
+      // Only offer the update when CircleCI (or continuous release fallback) has built this commit.
+      const artifact = await resolveInstallerArtifact(latest)
+      if (!artifact) {
         return { updateAvailable: false, current, latest, mode, reason: 'build-pending' }
       }
     }
@@ -256,21 +384,19 @@ export function registerUpdaterHandlers(mainWindow: BrowserWindow) {
       return null
     }
 
-    // Production: download the CI-built installer for this exact commit.
-    const built = await getContinuousSha()
-    if (!built || built !== latest) {
+    // Production: download the CircleCI-built installer (or GitHub continuous fallback) for this exact commit.
+    const artifact = await resolveInstallerArtifact(latest)
+    if (!artifact) {
       throw new Error('Installer not built yet for the latest commit, try again later')
     }
-    const assetName = getStableAssetName()
-    const url = `https://github.com/${GH_OWNER}/${GH_REPO}/releases/download/${CONTINUOUS_TAG}/${assetName}`
-    const dest = path.join(app.getPath('temp'), assetName)
-    logger.log(`[updater] downloading ${assetName}...`)
+    const dest = path.join(app.getPath('temp'), artifact.fileName)
+    logger.log(`[updater] downloading ${artifact.fileName} from ${artifact.source}...`)
 
     const headCtrl = new AbortController()
     const headTimer = setTimeout(() => headCtrl.abort(), API_TIMEOUT_MS)
     let res: Response
     try {
-      res = await fetch(url, { signal: headCtrl.signal, cache: 'no-store' })
+      res = await fetch(artifact.url, { signal: headCtrl.signal, cache: 'no-store' })
     } finally {
       clearTimeout(headTimer)
     }
