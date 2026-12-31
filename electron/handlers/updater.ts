@@ -166,6 +166,32 @@ function getLastCommitPath(): string {
   return path.join(app.getPath('userData'), 'last-commit.txt')
 }
 
+function getPendingChangelogFlagPath(): string {
+  return path.join(app.getPath('userData'), 'show-changelog-after-update.flag')
+}
+
+async function markChangelogPending(): Promise<void> {
+  try {
+    const flagPath = getPendingChangelogFlagPath()
+    await fs.promises.mkdir(path.dirname(flagPath), { recursive: true })
+    await fs.promises.writeFile(flagPath, new Date().toISOString(), 'utf-8')
+  } catch (err) {
+    logger.warn('[updater] Unable to write pending changelog flag:', err)
+  }
+}
+
+async function consumePendingChangelogFlag(): Promise<boolean> {
+  const flagPath = getPendingChangelogFlagPath()
+  try {
+    if (!fs.existsSync(flagPath)) return false
+    await fs.promises.unlink(flagPath)
+    return true
+  } catch (err) {
+    logger.warn('[updater] Unable to consume pending changelog flag:', err)
+    return false
+  }
+}
+
 async function readLastCommit(): Promise<string | null> {
   try {
     const sha = (await fs.promises.readFile(getLastCommitPath(), 'utf-8')).trim()
@@ -358,6 +384,10 @@ export function registerUpdaterHandlers(mainWindow: BrowserWindow) {
     return { updateAvailable: false, current, latest: null, mode, version: app.getVersion() }
   })
 
+  ipcMain.handle('updater:consume-changelog-flag', async (): Promise<boolean> => {
+    return consumePendingChangelogFlag()
+  })
+
   ipcMain.handle('updater:check', async (): Promise<UpdaterCheckResult> => {
     const current = await getCurrentSha(projectRoot)
     const latest = await getLatestSha()
@@ -501,6 +531,7 @@ export function registerUpdaterHandlers(mainWindow: BrowserWindow) {
     if (mode === 'dev') {
       const latest = pendingUpdate?.latest
       if (latest) await writeLastCommit(latest)
+      await markChangelogPending()
       setTimeout(() => {
         try {
           app.relaunch({ execPath: process.execPath, args: process.argv.slice(1) })
@@ -515,6 +546,7 @@ export function registerUpdaterHandlers(mainWindow: BrowserWindow) {
     const target = installerPath || pendingUpdate?.installerPath
     if (!target || !fs.existsSync(target)) throw new Error(`Installer not found: ${target ?? '(none)'}`)
     if (pendingUpdate?.latest) await writeLastCommit(pendingUpdate.latest)
+    await markChangelogPending()
 
     if (process.platform === 'darwin') {
       // A .dmg cannot install itself: open it and let the user drag the app to /Applications.

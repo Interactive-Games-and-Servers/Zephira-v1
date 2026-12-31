@@ -223,9 +223,9 @@ export async function bootstrap() {
     document.body.classList.add('loaded')
     logger.log('Bootstrap finished, app shown')
     try {
-      const sysInfo = await system.getInfo()
+      const [sysInfo, justUpdated] = await Promise.all([system.getInfo(), updater.consumeChangelogFlag()])
       const { maybeShowWhatsNew } = await import('./views/changelog')
-      maybeShowWhatsNew(sysInfo.version)
+      maybeShowWhatsNew(sysInfo.version, justUpdated)
     } catch (err) {
       logger.warn('Unable to show changelog modal:', err)
     }

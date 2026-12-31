@@ -1,5 +1,9 @@
 # Changelog — Zephira Launcher
 
+## [1.0.11] - 2026-12-31
+### Ajouté
+- Marqueur persistant (`show-changelog-after-update.flag`) écrit automatiquement lors de l'installation d'une mise à jour afin d'afficher le changelog (`CHANGELOG.md`) **une seule fois** au lancement suivant (même si l'ancienne version ne suivait pas encore `lastSeenVersion`).
+
 ## [1.0.10] - 2026-12-31
 ### Modifié
 - Refonte complète de l'écran de mise à jour (`#view-update`) : carte centrée au thème *Cristal et ciel de Zephira*, icône animée, barre de progression corrigée sans débordement, affichage de la taille téléchargée / vitesse en temps réel, animation indéterminée pendant l'installation et encadré propre pour le message de commit.

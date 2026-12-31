@@ -72,6 +72,7 @@ declare global {
         download: () => Promise<string | null>
         install: (installerPath?: string) => Promise<void>
         getInfo: () => Promise<UpdaterInfo>
+        consumeChangelogFlag: () => Promise<boolean>
         onProgress: (callback: (value: UpdaterProgress) => void) => () => void
         onDownloadEnd: (callback: (value: { mode: string }) => void) => () => void
       }
@@ -193,6 +194,7 @@ export const updater = {
   download: async () => await window.api.updater.download(),
   install: async (installerPath?: string) => await window.api.updater.install(installerPath),
   getInfo: async () => await window.api.updater.getInfo(),
+  consumeChangelogFlag: async () => await window.api.updater.consumeChangelogFlag(),
   onProgress: (callback: (value: UpdaterProgress) => void) => window.api.updater.onProgress(callback),
   onDownloadEnd: (callback: (value: { mode: string }) => void) => window.api.updater.onDownloadEnd(callback)
 }

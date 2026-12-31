@@ -155,6 +155,7 @@ const rendererApi = {
     download: (): Promise<string | null> => ipcRenderer.invoke('updater:download'),
     install: (installerPath?: string): Promise<void> => ipcRenderer.invoke('updater:install', installerPath),
     getInfo: (): Promise<UpdaterInfo> => ipcRenderer.invoke('updater:get-info'),
+    consumeChangelogFlag: (): Promise<boolean> => ipcRenderer.invoke('updater:consume-changelog-flag'),
     onProgress: (callback: ProgressCallback<UpdaterProgress>) => bindEvent('updater:progress', callback),
     onDownloadEnd: (callback: ProgressCallback<{ mode: string }>) => bindEvent('updater:download_end', callback)
   }

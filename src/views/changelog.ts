@@ -159,21 +159,22 @@ export function openChangelogModal(): void {
   showMarkdownModal('Notes de version (Changelog)', changelogMarkdown, false)
 }
 
-export function maybeShowWhatsNew(currentVersion: string): void {
+export function maybeShowWhatsNew(currentVersion: string, justUpdated = false): void {
   try {
     const normalized = currentVersion.trim()
     if (!normalized) return
     const lastSeen = localStorage.getItem(LAST_SEEN_VERSION_KEY)
-    if (!lastSeen) {
-      localStorage.setItem(LAST_SEEN_VERSION_KEY, normalized)
-      return
-    }
-    if (lastSeen === normalized) return
+    const versionChanged = Boolean(lastSeen && lastSeen !== normalized)
     localStorage.setItem(LAST_SEEN_VERSION_KEY, normalized)
 
+    if (!justUpdated && !versionChanged) return
+
     const section = extractVersionSection(changelogMarkdown, normalized)
-    if (!section) return
-    showMarkdownModal(`Quoi de neuf dans la v${normalized} ?`, section, true)
+    if (section) {
+      showMarkdownModal(`Quoi de neuf dans la v${normalized} ?`, section, true)
+    } else if (justUpdated) {
+      openChangelogModal()
+    }
   } catch {
     // Ignore storage errors so startup is never blocked
   }
