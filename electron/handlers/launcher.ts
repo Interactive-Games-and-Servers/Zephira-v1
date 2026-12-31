@@ -1,8 +1,7 @@
 import { ipcMain, BrowserWindow, Notification } from 'electron'
-import * as path from 'node:path'
 import { Launcher } from 'eml-lib'
 import type { Account, IProfile } from 'eml-lib'
-import { getGameRoot, type IGameSettings } from './settings'
+import type { IGameSettings } from './settings'
 import logger from 'electron-log/main'
 import { ADMINTOOL_URL, AUTO_START_MINECRAFT } from '../const'
 import { resolvePatchedJava } from './java-resolver'
@@ -107,15 +106,6 @@ export function registerLauncherHandlers(mainWindow: BrowserWindow) {
         fullscreen: settings.resolution.fullscreen
       }
     })
-
-    const activeGameRoot = getGameRoot()
-    if (activeGameRoot) {
-      launcher.config.root = activeGameRoot
-      if (launcher.config.java.install === 'auto') {
-        launcher.config.java.absolutePath = path.join(activeGameRoot, 'runtime', 'jre-${X}', 'bin', 'java')
-      }
-      logger.log(`[launcher] Using game directory: ${activeGameRoot}`)
-    }
 
     launcher.on('launch_compute_download', () => {
       logger.log('Computing download...')

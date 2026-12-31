@@ -1,5 +1,4 @@
 import type { IGameSettings, ISystemInfo, DiskPartitionInfo, ScreenshotItem, PackItem, PackKind } from '../electron/handlers/settings'
-import type { MoveGameProgress, MoveGameResult } from '../electron/handlers/game-dir'
 import type { PlaytimeStats } from '../electron/handlers/playtime'
 import type { CrashDiagnosis } from '../electron/handlers/crash-reports'
 import type { IAuthResponse } from '../electron/handlers/auth'
@@ -147,11 +146,6 @@ declare global {
         addPackFile: (kind: PackKind, sourcePath: string) => Promise<{ success: boolean; error?: string }>
         deletePackFile: (kind: PackKind, filePath: string) => Promise<boolean>
         getPathForFile: (file: File) => string
-        getGameDir: () => Promise<{ current: string; defaultRoot: string; pending: string | null }>
-        pickGameDir: () => Promise<string | null>
-        setPendingGameDir: (targetPath: string | null) => Promise<{ success: boolean; current: string; pending: string | null; error?: string }>
-        moveGameDir: (targetPath: string) => Promise<MoveGameResult>
-        onMoveGameProgress: (callback: (value: MoveGameProgress) => void) => () => void
       }
     }
   }
@@ -277,12 +271,7 @@ export const system = {
   openPacksFolder: (kind: PackKind) => window.api.system.openPacksFolder(kind),
   addPackFile: (kind: PackKind, sourcePath: string) => window.api.system.addPackFile(kind, sourcePath),
   deletePackFile: (kind: PackKind, filePath: string) => window.api.system.deletePackFile(kind, filePath),
-  getPathForFile: (file: File) => window.api.system.getPathForFile(file),
-  getGameDir: () => window.api.system.getGameDir(),
-  pickGameDir: () => window.api.system.pickGameDir(),
-  setPendingGameDir: (targetPath: string | null) => window.api.system.setPendingGameDir(targetPath),
-  moveGameDir: (targetPath: string) => window.api.system.moveGameDir(targetPath),
-  onMoveGameProgress: (callback: (value: MoveGameProgress) => void) => window.api.system.onMoveGameProgress(callback)
+  getPathForFile: (file: File) => window.api.system.getPathForFile(file)
 }
 
 export const crash = {

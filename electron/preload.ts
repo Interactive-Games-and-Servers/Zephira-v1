@@ -1,7 +1,6 @@
 import { contextBridge, ipcRenderer, webUtils, IpcRendererEvent } from 'electron'
 
 import type { IGameSettings, ISystemInfo, DiskPartitionInfo, ScreenshotItem, PackItem, PackKind } from './handlers/settings'
-import type { MoveGameProgress, MoveGameResult } from './handlers/game-dir'
 import type { PlaytimeStats } from './handlers/playtime'
 import type { CrashDiagnosis } from './handlers/crash-reports'
 import type { IAuthResponse } from './handlers/auth'
@@ -158,12 +157,7 @@ const rendererApi = {
     openPacksFolder: (kind: PackKind): Promise<boolean> => ipcRenderer.invoke('system:open_packs_folder', kind),
     addPackFile: (kind: PackKind, sourcePath: string): Promise<{ success: boolean; error?: string }> => ipcRenderer.invoke('system:add_pack_file', kind, sourcePath),
     deletePackFile: (kind: PackKind, filePath: string): Promise<boolean> => ipcRenderer.invoke('system:delete_pack_file', kind, filePath),
-    getPathForFile: (file: File): string => webUtils.getPathForFile(file),
-    getGameDir: (): Promise<{ current: string; defaultRoot: string; pending: string | null }> => ipcRenderer.invoke('system:get_game_dir'),
-    pickGameDir: (): Promise<string | null> => ipcRenderer.invoke('system:pick_game_dir'),
-    setPendingGameDir: (targetPath: string | null): Promise<{ success: boolean; current: string; pending: string | null; error?: string }> => ipcRenderer.invoke('system:set_pending_game_dir', targetPath),
-    moveGameDir: (targetPath: string): Promise<MoveGameResult> => ipcRenderer.invoke('system:move_game_dir', targetPath),
-    onMoveGameProgress: (callback: ProgressCallback<MoveGameProgress>) => bindEvent('system:move_game_progress', callback)
+    getPathForFile: (file: File): string => webUtils.getPathForFile(file)
   },
 
   crash: {
