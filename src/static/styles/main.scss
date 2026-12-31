@@ -323,8 +323,9 @@ a {
    ========================================================================== */
 
 .progress-container {
-  margin-top: 18px;
-  height: 40px;
+  margin-top: 12px;
+  min-height: 40px;
+  height: auto;
 
   &.hidden {
     display: none;
@@ -333,10 +334,19 @@ a {
   .progress-info {
     display: flex;
     justify-content: space-between;
-    font-size: var(--fs-1);
-    margin-bottom: 6px;
+    align-items: flex-start;
+    gap: 10px;
+    font-size: 13px;
+    line-height: 1.35;
+    margin-bottom: 8px;
     color: var(--text-muted);
     font-variant-numeric: tabular-nums;
+  }
+
+  #launch-progress-percent {
+    flex-shrink: 0;
+    color: var(--primary);
+    font-weight: 700;
   }
 
   .progress-bar-bg {

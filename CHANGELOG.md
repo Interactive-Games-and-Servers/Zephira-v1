@@ -1,5 +1,9 @@
 # Changelog — Zephira Launcher
 
+## [1.0.22] - 2026-12-31
+### Corrigé
+- Barre de progression du modpack dans la sidebar : suppression de la hauteur fixe (`40px` → `height: auto; min-height: 40px`) et ajustement du texte (`13px`) pour qu'elle ne dépasse plus de la carte lorsque le texte passe sur deux lignes.
+
 ## [1.0.21] - 2026-12-31
 ### Ajouté
 - **Déplacement réel des fichiers du jeu** vers une autre partition ou un dossier personnalisé, rangé proprement dans `ZephiraGames/zephira`.
