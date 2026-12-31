@@ -295,8 +295,12 @@ jobs:
             mkdir -p artifacts/macos
             shopt -s nullglob
             for f in release/*.dmg release/*.zip release/*.blockmap release/latest-mac*.yml; do
-              cp "$f" artifacts/macos/
+              cp -X "$f" artifacts/macos/
             done
+            # Supprime les attributs étendus macOS (xattr / AppleDouble) qui peuvent
+            # corrompre les .dmg lors de persist_to_workspace / attach_workspace.
+            rm -f artifacts/macos/._*
+            xattr -c artifacts/macos/* 2>/dev/null || true
             ls -lh artifacts/macos
             if [ -z "$(ls -A artifacts/macos/*.dmg 2>/dev/null)" ]; then
               echo "ERREUR : aucun fichier .dmg généré dans release/" >&2

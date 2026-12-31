@@ -51,11 +51,32 @@ if (!dryRun && !token) {
 }
 
 const ARTIFACTS_ROOT = join(ROOT, 'artifacts')
+const MIN_INSTALLER_BYTES = 1024 * 1024 // 1 MB — bloque tout binaire tronqué / métadonnée AppleDouble
+const INSTALLER_EXTS = ['.exe', '.msi', '.dmg', '.zip', '.appimage', '.deb']
+
+function assertInstallerSizes(assets) {
+  const invalid = []
+  for (const a of assets) {
+    if (a.buffer) continue
+    const lower = a.name.toLowerCase()
+    if (!INSTALLER_EXTS.some((ext) => lower.endsWith(ext))) continue
+    const size = statSync(a.path).size
+    if (size < MIN_INSTALLER_BYTES) {
+      invalid.push(`${a.name} (${size} octets)`)
+    }
+  }
+  if (invalid.length > 0) {
+    console.error('ERREUR : installateur(s) anormalement petit(s) / corrompu(s), publication annulée :')
+    for (const item of invalid) console.error(`  - ${item}`)
+    process.exit(1)
+  }
+}
 
 function listPlatformFiles(subdir) {
   const dir = join(ARTIFACTS_ROOT, subdir)
   if (!existsSync(dir)) return []
   return readdirSync(dir)
+    .filter((name) => !name.startsWith('._'))
     .map((name) => ({ name, path: join(dir, name) }))
     .filter((entry) => statSync(entry.path).isFile())
     .sort((a, b) => a.name.localeCompare(b.name))
@@ -270,6 +291,7 @@ async function uploadAsset(release, asset) {
 
 async function main() {
   const assets = isContinuous ? collectContinuousAssets() : collectVersionedAssets()
+  assertInstallerSizes(assets)
   const notes = resolveReleaseNotes(tag)
 
   console.log(`Publication de ${OWNER}/${REPO} — ${isContinuous ? 'continuous (pré-release)' : `tag ${tag}`}`)
