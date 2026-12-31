@@ -1,5 +1,16 @@
 # Changelog — Zephira Launcher
 
+## [1.0.12] - 2026-12-31
+### Ajouté
+- Job CircleCI `check-build` (`resource_class: small`) qui bloque les builds Windows/Linux/macOS si la compilation TypeScript/Vite échoue.
+- Auto-remplacement atomique de l'AppImage sous Linux lors d'une mise à jour (avec fallback propre si `APPIMAGE` n'est pas modifiable).
+- Progression détaillée pendant le téléchargement du modpack / Java (Mo téléchargés / total, vitesse en temps réel et temps restant estimé).
+- Traductions i18n (`fr.json` / `en.json`) pour la modale du changelog.
+- *[Temporaire]* Bouton de test **« Tester Crash Report (temp) »** dans les paramètres pour valider la réception des rapports de crash côté AdminTool.
+
+### Modifié
+- Suppression de la configuration serveur codée en dur (`AUTO_START_SERVER` sur le port `25566`) : le ping utilise uniquement l'IP/port de l'AdminTool avec détection automatique de la version de protocole (`pvn: -1`).
+
 ## [1.0.11] - 2026-12-31
 ### Ajouté
 - Marqueur persistant (`show-changelog-after-update.flag`) écrit automatiquement lors de l'installation d'une mise à jour afin d'afficher le changelog (`CHANGELOG.md`) **une seule fois** au lancement suivant (même si l'ancienne version ne suivait pas encore `lastSeenVersion`).

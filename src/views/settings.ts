@@ -1,6 +1,7 @@
 import { setView, closeOverlay, logout } from '../state'
 import { auth, settings, system, skin, updater } from '../ipc'
 import { Dialog } from './dialog'
+import { showToast } from './toast'
 import logger from 'electron-log/renderer'
 import type { IGameSettings } from '../../electron/handlers/settings'
 import shared from '../shared'
@@ -496,6 +497,30 @@ export async function initSettings() {
       logger.error(err)
     } finally {
       checkUpdatesBtn.disabled = false
+    }
+  })
+
+  // [TEMPORAIRE] Bouton de test end-to-end pour vérifier l'envoi des rapports de crash à l'AdminTool.
+  const testCrashBtn = document.getElementById('btn-test-crash') as HTMLButtonElement | null
+  testCrashBtn?.addEventListener('click', async () => {
+    testCrashBtn.disabled = true
+    setStatus('Envoi du rapport de crash de test...')
+    try {
+      const { crash } = await import('../ipc')
+      const res = await crash.sendTest()
+      if (res.success) {
+        setStatus('Rapport de crash de test envoyé à l\'AdminTool.')
+        showToast('Rapport de crash de test envoyé.', 'success')
+      } else {
+        setStatus(`Échec du test crash report : ${res.error ?? 'erreur inconnue'}`)
+        showToast(`Échec : ${res.error ?? 'erreur inconnue'}`, 'error')
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err)
+      setStatus(`Échec du test crash report : ${message}`)
+      logger.error(err)
+    } finally {
+      testCrashBtn.disabled = false
     }
   })
 }

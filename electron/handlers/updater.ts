@@ -557,10 +557,26 @@ export function registerUpdaterHandlers(mainWindow: BrowserWindow) {
     }
 
     if (process.platform === 'linux') {
-      // AppImage: make executable, launch it, quit the old one.
-      // The user should then replace their AppImage file with the downloaded one.
       await fs.promises.chmod(target, 0o755)
-      const child = spawn(target, [], { detached: true, stdio: 'ignore' })
+      const currentAppImage = process.env.APPIMAGE
+      let launchPath = target
+
+      if (currentAppImage && currentAppImage.toLowerCase().endsWith('.appimage') && fs.existsSync(currentAppImage)) {
+        const tmpReplace = `${currentAppImage}.new-${process.pid}`
+        try {
+          await fs.promises.copyFile(target, tmpReplace)
+          await fs.promises.chmod(tmpReplace, 0o755)
+          await fs.promises.rename(tmpReplace, currentAppImage)
+          await fs.promises.unlink(target).catch(() => {})
+          launchPath = currentAppImage
+          logger.log(`[updater] Replaced AppImage in place: ${currentAppImage}`)
+        } catch (err) {
+          await fs.promises.unlink(tmpReplace).catch(() => {})
+          logger.warn(`[updater] Could not replace AppImage in place, launching downloaded file instead:`, err)
+        }
+      }
+
+      const child = spawn(launchPath, [], { detached: true, stdio: 'ignore' })
       child.unref()
       setTimeout(() => app.quit(), 500)
       return

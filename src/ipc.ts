@@ -119,6 +119,7 @@ declare global {
       crash: {
         sendPending: () => Promise<{ success: boolean; error?: string }>
         discardPending: () => Promise<{ success: boolean }>
+        sendTest: () => Promise<{ success: boolean; error?: string }>
       }
       settings: {
         get: () => Promise<IGameSettings>
@@ -248,7 +249,8 @@ export const system = {
 
 export const crash = {
   sendPending: () => window.api.crash.sendPending(),
-  discardPending: () => window.api.crash.discardPending()
+  discardPending: () => window.api.crash.discardPending(),
+  sendTest: () => window.api.crash.sendTest()
 }
 
 

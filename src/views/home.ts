@@ -50,6 +50,24 @@ export function initHome() {
   let selectedProfile: any = null
   let totalToDownload = 0
   let totalDownloadedByType: { type: string; size: number }[] = []
+  let lastSpeedSampleTime = 0
+  let lastSpeedSampleBytes = 0
+  let currentSpeedBytesPerSec = 0
+
+  const formatBytes = (bytes: number) => {
+    if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+    if (bytes >= 1024) return `${(bytes / 1024).toFixed(0)} KB`
+    return `${Math.max(0, Math.round(bytes))} B`
+  }
+
+  const formatEta = (seconds: number) => {
+    if (!Number.isFinite(seconds) || seconds < 0) return ''
+    const total = Math.ceil(seconds)
+    if (total < 60) return `~${total}s`
+    const mins = Math.floor(total / 60)
+    const secs = total % 60
+    return `~${mins}m${secs.toString().padStart(2, '0')}s`
+  }
 
   const loadProfiles = async () => {
     let loadedProfiles: any[] = []
@@ -219,19 +237,40 @@ Ready to launch the game with the following settings:
   game.launchDownload((download) => {
     setIndeterminate(false)
     totalToDownload = download.total.size
-    if (progressLabel) progressLabel.innerText = `Downloading files...`
+    totalDownloadedByType = []
+    lastSpeedSampleTime = Date.now()
+    lastSpeedSampleBytes = 0
+    currentSpeedBytesPerSec = 0
+    if (progressLabel) progressLabel.innerText = t('home.downloading_files')
   })
   game.downloadProgress((progress) => {
-    if (!totalDownloadedByType.find((t) => t.type === progress.type)) {
+    const existingIdx = totalDownloadedByType.findIndex((item) => item.type === progress.type)
+    if (existingIdx === -1) {
       totalDownloadedByType.push({ type: progress.type, size: progress.downloaded.size })
     } else {
-      totalDownloadedByType[totalDownloadedByType.findIndex((t) => t.type === progress.type)].size = progress.downloaded.size
+      totalDownloadedByType[existingIdx].size = progress.downloaded.size
     }
     if (progressBar && progressLabel && progressPercent) {
       const downloadedSum = totalDownloadedByType.reduce((acc, curr) => acc + curr.size, 0)
-      progressBar.style.width = `${Math.min((downloadedSum / totalToDownload) * 100, 100)}%`
-      progressLabel.innerText = `Downloading ${progress.type === 'JAVA' ? 'Java' : 'game files'}...`
-      progressPercent.innerText = `${Math.round(Math.min((downloadedSum / totalToDownload) * 100, 100))}%`
+      const now = Date.now()
+      const dt = (now - lastSpeedSampleTime) / 1000
+      if (dt >= 0.4) {
+        const instantSpeed = (downloadedSum - lastSpeedSampleBytes) / dt
+        currentSpeedBytesPerSec = currentSpeedBytesPerSec > 0
+          ? currentSpeedBytesPerSec * 0.65 + instantSpeed * 0.35
+          : Math.max(0, instantSpeed)
+        lastSpeedSampleTime = now
+        lastSpeedSampleBytes = downloadedSum
+      }
+      const pct = totalToDownload > 0 ? Math.min((downloadedSum / totalToDownload) * 100, 100) : 0
+      const remainingBytes = Math.max(0, totalToDownload - downloadedSum)
+      const eta = currentSpeedBytesPerSec > 0 ? formatEta(remainingBytes / currentSpeedBytesPerSec) : ''
+      const speedText = currentSpeedBytesPerSec > 0 ? ` · ${formatBytes(currentSpeedBytesPerSec)}/s` : ''
+      const etaText = eta ? ` · ${eta}` : ''
+      const typeLabel = progress.type === 'JAVA' ? 'Java' : 'modpack'
+      progressBar.style.width = `${pct}%`
+      progressLabel.innerText = `${typeLabel} · ${formatBytes(downloadedSum)} / ${formatBytes(totalToDownload)}${speedText}${etaText}`
+      progressPercent.innerText = `${Math.round(pct)}%`
     }
   })
   game.launchInstallLoader(() => {

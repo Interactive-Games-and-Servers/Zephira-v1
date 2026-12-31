@@ -5,7 +5,7 @@ import logger from 'electron-log/main'
 export function registerServerHandlers() {
   ipcMain.handle('server:status', async (_event, ip: string, port: number = 25565) => {
     try {
-      const server = new ServerStatus(ip, port, 'modern', 774)
+      const server = new ServerStatus(ip, port, 'modern', -1)
       const status = await server.getStatus()
       return status
     } catch (err) {

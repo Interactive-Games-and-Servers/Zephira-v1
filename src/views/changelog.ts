@@ -1,6 +1,7 @@
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
 import changelogMarkdown from '../../CHANGELOG.md?raw'
+import { t } from '../i18n'
 
 const LAST_SEEN_VERSION_KEY = 'zephira.lastSeenVersion'
 
@@ -128,7 +129,7 @@ function showMarkdownModal(title: string, markdown: string, showFullButton = fal
     const fullBtn = document.createElement('button')
     fullBtn.type = 'button'
     fullBtn.className = 'btn btn-secondary'
-    fullBtn.textContent = 'Voir tout le changelog'
+    fullBtn.textContent = t('changelog.view_all')
     fullBtn.addEventListener('click', () => {
       close()
       openChangelogModal()
@@ -139,7 +140,7 @@ function showMarkdownModal(title: string, markdown: string, showFullButton = fal
   const okBtn = document.createElement('button')
   okBtn.type = 'button'
   okBtn.className = 'btn btn-primary'
-  okBtn.textContent = 'Fermer'
+  okBtn.textContent = t('changelog.close')
   okBtn.addEventListener('click', close)
   closeIconBtn.addEventListener('click', close)
   overlay.addEventListener('click', (e) => {
@@ -156,7 +157,7 @@ function showMarkdownModal(title: string, markdown: string, showFullButton = fal
 }
 
 export function openChangelogModal(): void {
-  showMarkdownModal('Notes de version (Changelog)', changelogMarkdown, false)
+  showMarkdownModal(t('changelog.title'), changelogMarkdown, false)
 }
 
 export function maybeShowWhatsNew(currentVersion: string, justUpdated = false): void {
@@ -171,7 +172,7 @@ export function maybeShowWhatsNew(currentVersion: string, justUpdated = false): 
 
     const section = extractVersionSection(changelogMarkdown, normalized)
     if (section) {
-      showMarkdownModal(`Quoi de neuf dans la v${normalized} ?`, section, true)
+      showMarkdownModal(t('changelog.whats_new', { version: normalized }), section, true)
     } else if (justUpdated) {
       openChangelogModal()
     }

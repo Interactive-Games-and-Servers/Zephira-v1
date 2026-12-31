@@ -131,5 +131,9 @@
   "patch.postquantum.title": "Post-quantum cryptography (info)",
   "patch.postquantum.p1": "RSA-2048 and elliptic curves (the basis of HTTPS/TLS) are threatened by AI-accelerated cryptanalysis and future quantum computers (\"harvest now, decrypt later\"). The NIST post-quantum standards (ML-KEM, ML-DSA) are the replacements.",
   "patch.postquantum.p2": "This launcher performs no custom cryptography: it relies on the OS/Electron/Node TLS stack and on the servers it contacts. Mitigation is therefore server-side (post-quantum key exchange) plus keeping Electron/Node updated, which this launcher does automatically. No action is required from you.",
-  "patch.postquantum.p3": "Sources: press-citron.net, numerama.com, cyberattaque.org (Dec 2026)."
+  "patch.postquantum.p3": "Sources: press-citron.net, numerama.com, cyberattaque.org (Dec 2026).",
+  "changelog.title": "Release Notes (Changelog)",
+  "changelog.whats_new": "What's new in v{version}?",
+  "changelog.view_all": "View full changelog",
+  "changelog.close": "Close"
 }

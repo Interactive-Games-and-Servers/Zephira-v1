@@ -147,7 +147,8 @@ const rendererApi = {
 
   crash: {
     sendPending: (): Promise<{ success: boolean; error?: string }> => ipcRenderer.invoke('crash:send-pending'),
-    discardPending: (): Promise<{ success: boolean }> => ipcRenderer.invoke('crash:discard-pending')
+    discardPending: (): Promise<{ success: boolean }> => ipcRenderer.invoke('crash:discard-pending'),
+    sendTest: (): Promise<{ success: boolean; error?: string }> => ipcRenderer.invoke('crash:send-test')
   },
 
   updater: {
