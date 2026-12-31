@@ -32,7 +32,6 @@ const escapeHtml = (text: string) =>
   text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')
 
 export function initHome() {
-  const body = document.body
   const playBtn = document.getElementById('btn-play')
   if (playBtn) playBtn.textContent = t('home.play')
   const settingsBtn = document.getElementById('btn-settings')
@@ -47,58 +46,28 @@ export function initHome() {
   const newsList = document.getElementById('news-list')
   const newsTitle = document.getElementById('news-title')
   if (newsTitle) newsTitle.textContent = t('home.news')
-  const profileSelector = document.getElementById('profile-selector')
-  const profileDropdown = document.getElementById('profile-dropdown')
-  const currentProfileName = document.getElementById('current-profile-name')
-  if (currentProfileName) currentProfileName.textContent = t('home.select_profile')
 
   let selectedProfile: any = null
-  let allProfiles: any[] = []
   let totalToDownload = 0
   let totalDownloadedByType: { type: string; size: number }[] = []
 
   const loadProfiles = async () => {
+    let loadedProfiles: any[] = []
     try {
-      allProfiles = await profiles.get()
-      logger.log(`Profiles loaded: ${allProfiles.length}`)
+      loadedProfiles = (await profiles.get()) ?? []
+      logger.log(`Profiles loaded: ${loadedProfiles.length}`)
     } catch (err) {
       logger.error('Failed to load profiles:', err)
       return
     }
-    if (allProfiles.length > 0) {
-      const preferredProfile = allProfiles.find((profile) => profile.slug === 'zephira') ?? allProfiles[0]
-      selectProfile(preferredProfile)
-      renderDropdown()
+    const zephiraProfile = loadedProfiles.find((profile) => profile.slug === 'zephira')
+    if (zephiraProfile) {
+      selectedProfile = zephiraProfile
+      updateServerStatus()
+    } else {
+      selectedProfile = null
+      logger.warn('Target profile "zephira" not found')
     }
-  }
-
-  const renderDropdown = () => {
-    if (!profileDropdown) return
-    profileDropdown.innerHTML = allProfiles
-      .map(
-        (p) => `
-      <div class="profile-option ${selectedProfile?.id === p.id ? 'active' : ''}" data-id="${p.id}">
-        ${p.name}
-      </div>
-    `
-      )
-      .join('')
-
-    profileDropdown.querySelectorAll('.profile-option').forEach((opt) => {
-      opt.addEventListener('click', (e) => {
-        const id = (e.target as HTMLElement).dataset.id
-        const profile = allProfiles.find((p) => p.id === id)
-        if (profile) selectProfile(profile)
-        profileSelector?.classList.remove('open')
-      })
-    })
-  }
-
-  const selectProfile = (profile: any) => {
-    selectedProfile = profile
-    if (currentProfileName) currentProfileName.innerText = profile.name
-    renderDropdown()
-    updateServerStatus()
   }
 
   const updateServerStatus = async () => {
@@ -240,16 +209,6 @@ Ready to launch the game with the following settings:
 
     logger.log(message)
     game.launch({ account: user, settings: config, profileSlug: 'zephira' })
-  })
-
-  profileSelector?.querySelector('.selected-profile')?.addEventListener('click', () => {
-    profileSelector.classList.toggle('open')
-  })
-
-  body.addEventListener('click', (e) => {
-    if (!profileSelector?.contains(e.target as Node)) {
-      profileSelector?.classList.remove('open')
-    }
   })
 
   game.launchComputeDownload(() => {
