@@ -3,6 +3,7 @@ import { crash, game, news, server, settings, profiles, system } from '../ipc'
 import { Dialog } from './dialog'
 import { initNotificationsBell, pushNotification } from './notifications'
 import { showToast } from './toast'
+import { showLowDiskModal, moveGameDirWithProgress } from './game-dir-modal'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
 import logger from 'electron-log/renderer'
@@ -234,21 +235,44 @@ export function initHome() {
       return
     }
 
-    // Vérification de l'espace disque libre sur toutes les partitions avant de lancer/télécharger.
+    // 1. Si un nouvel emplacement du jeu a été configuré dans les paramètres, déplacer automatiquement au lancement.
+    try {
+      const gameDirInfo = await system.getGameDir()
+      if (gameDirInfo.pending) {
+        const moveRes = await moveGameDirWithProgress(gameDirInfo.pending)
+        if (!moveRes.success) {
+          await Dialog.show(
+            moveRes.error ?? 'Échec du déplacement des fichiers du jeu.',
+            [{ text: t('common.ok'), type: 'ok' }],
+            'Déplacement échoué'
+          )
+          return
+        }
+        showToast(`Fichiers du jeu déplacés vers ${moveRes.newPath}`, 'success')
+      }
+    } catch (err) {
+      logger.error('Pending game dir move failed:', err)
+    }
+
+    // 2. Vérification de l'espace disque libre sur toutes les partitions avant de lancer/télécharger.
     try {
       const partitions = await system.getDiskSpace()
       const gamePartition = partitions.find((p) => p.isGameDrive) ?? partitions[0]
       if (gamePartition && gamePartition.freeGb < 2.5) {
-        const summary = partitions.map((p) => `${p.mount} : ${p.freeGb} Go libre / ${p.totalGb} Go`).join('\n')
-        const proceed = await Dialog.show<boolean>(
-          `Espace disque faible sur ${gamePartition.mount} (${gamePartition.freeGb} Go libre).\n\nPartitions détectées :\n${summary}\n\nContinuer quand même ?`,
-          [
-            { text: t('common.cancel'), type: 'cancel', action: async () => false },
-            { text: 'Continuer', type: 'danger', action: async () => true }
-          ],
-          'Espace disque faible'
-        )
-        if (!proceed) return
+        const choice = await showLowDiskModal(partitions)
+        if (choice.action === 'cancel') return
+        if (choice.action === 'move') {
+          const moveRes = await moveGameDirWithProgress(choice.target)
+          if (!moveRes.success) {
+            await Dialog.show(
+              moveRes.error ?? 'Échec du déplacement des fichiers du jeu.',
+              [{ text: t('common.ok'), type: 'ok' }],
+              'Déplacement échoué'
+            )
+            return
+          }
+          showToast(`Fichiers du jeu déplacés vers ${moveRes.newPath}`, 'success')
+        }
       }
     } catch (err) {
       logger.warn('Disk space check failed (non-blocking):', err)

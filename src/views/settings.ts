@@ -857,6 +857,62 @@ export async function initSettings() {
     void renderPacksList('resourcepacks')
     void renderPacksList('shaderpacks')
   })
+
+  // Emplacement des fichiers du jeu (déplacement automatique au prochain lancement)
+  const currentGameDirEl = document.getElementById('current-game-dir')
+  const pendingGameDirEl = document.getElementById('pending-game-dir')
+  const pickGameDirBtn = document.getElementById('btn-pick-game-dir')
+  const resetGameDirBtn = document.getElementById('btn-reset-game-dir')
+
+  const refreshGameDirUI = async () => {
+    try {
+      const info = await system.getGameDir()
+      if (currentGameDirEl) currentGameDirEl.textContent = info.current
+      if (pendingGameDirEl) {
+        if (info.pending) {
+          pendingGameDirEl.style.display = 'block'
+          pendingGameDirEl.textContent = `⏳ Sera déplacé vers ${info.pending} au prochain lancement du jeu.`
+        } else {
+          pendingGameDirEl.style.display = 'none'
+          pendingGameDirEl.textContent = ''
+        }
+      }
+    } catch (err) {
+      logger.warn('Failed to refresh game dir UI:', err)
+    }
+  }
+
+  void refreshGameDirUI()
+
+  pickGameDirBtn?.addEventListener('click', async () => {
+    const selected = await system.pickGameDir()
+    if (!selected) return
+    const res = await system.setPendingGameDir(selected)
+    if (res.success) {
+      currentSettings.pendingGameDir = res.pending
+      await refreshGameDirUI()
+      showToast(
+        res.pending
+          ? `Nouvel emplacement enregistré (${res.pending}). Déplacement au prochain lancement.`
+          : 'Déjà à cet emplacement.',
+        'success'
+      )
+    }
+  })
+
+  resetGameDirBtn?.addEventListener('click', async () => {
+    const res = await system.setPendingGameDir(null)
+    if (res.success) {
+      currentSettings.pendingGameDir = res.pending
+      await refreshGameDirUI()
+      showToast(
+        res.pending
+          ? 'Retour à l\'emplacement par défaut prévu au prochain lancement.'
+          : 'Déjà sur l\'emplacement par défaut.',
+        'success'
+      )
+    }
+  })
 }
 
 function initUIListeners() {

@@ -225,7 +225,7 @@ function wireIpcHandlers() {
   registerBootstrapHandlers(mainWindow)
   registerUpdaterHandlers(mainWindow)
   registerLauncherHandlers(mainWindow)
-  registerSettingsHandlers()
+  registerSettingsHandlers(mainWindow)
   registerCrashReportHandlers()
 }
 

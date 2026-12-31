@@ -1,5 +1,13 @@
 # Changelog — Zephira Launcher
 
+## [1.0.21] - 2026-12-31
+### Ajouté
+- **Déplacement réel des fichiers du jeu** vers une autre partition ou un dossier personnalisé, rangé proprement dans `ZephiraGames/zephira`.
+- Nouvelle popup **« Espace disque faible »** avec barres d'espace libre par partition et bouton **« Déplacer et lancer »**.
+- **Barre de progression en temps réel** lors du déplacement (analyse, copie en streaming, vérification d'intégrité, mise à jour du hook, suppression de l'ancien dossier).
+- Nouveau réglage **Paramètres → Jeu → Emplacement des fichiers du jeu** (changer de dossier / réinitialiser par défaut) avec déplacement automatique au prochain lancement.
+- Hook complet d'`eml-lib` (`launcher.config.root` et `java.absolutePath` auto) sur le nouvel emplacement.
+
 ## [1.0.20] - 2026-12-31
 ### Corrigé
 - Glisser-déposer des fichiers `.zip` dans **Paramètres → Packs** : utilisation de `webUtils.getPathForFile(file)` (obligatoire sur Electron 32+/45 où `file.path` n'est plus exposé).

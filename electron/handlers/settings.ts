@@ -1,4 +1,4 @@
-import { ipcMain, app, screen, dialog, shell, nativeImage, clipboard, ClipboardItem } from 'electron'
+import { ipcMain, app, screen, dialog, shell, nativeImage, clipboard, ClipboardItem, BrowserWindow } from 'electron'
 import logger from 'electron-log/main'
 import { execFile } from 'node:child_process'
 import fs from 'node:fs'
@@ -6,6 +6,7 @@ import path from 'node:path'
 import os from 'node:os'
 import zlib from 'node:zlib'
 import { getPlaytimeStats } from './playtime'
+import { getDefaultGameRoot, normalizeGameRoot, moveGameDirectory } from './game-dir'
 import { resolvePatchedJava, installPatchedJava17 } from './java-resolver'
 
 const settingsPath = path.join(app.getPath('userData'), 'settings.json')
@@ -30,6 +31,8 @@ export type PerfProfile = 'light' | 'balanced' | 'ultra' | 'custom'
 export interface IGameSettings {
   java: string
   perfProfile: PerfProfile
+  gameDir: string | null
+  pendingGameDir: string | null
   memory: {
     min: number
     max: number
@@ -218,6 +221,8 @@ export type PackKind = 'resourcepacks' | 'shaderpacks'
 export const DEFAULT_SETTINGS: IGameSettings = {
   java: 'bundled',
   perfProfile: 'balanced',
+  gameDir: null,
+  pendingGameDir: null,
   memory: {
     min: 1,
     max: 4
@@ -234,8 +239,16 @@ export const DEFAULT_SETTINGS: IGameSettings = {
   }
 }
 
-function getGameRoot(): string {
-  return path.join(process.env.APPDATA || app.getPath('appData'), '.zephira', 'zephira')
+export function getGameRoot(): string {
+  try {
+    const settings = readSettings()
+    if (settings.gameDir && typeof settings.gameDir === 'string' && settings.gameDir.trim()) {
+      return path.resolve(settings.gameDir.trim())
+    }
+  } catch {
+    // Fallback to default
+  }
+  return getDefaultGameRoot()
 }
 
 function execFilePromise(file: string, args: string[]): Promise<string> {
@@ -353,7 +366,7 @@ export function readSettings(): IGameSettings {
   }
 }
 
-export function registerSettingsHandlers() {
+export function registerSettingsHandlers(mainWindow?: BrowserWindow) {
   ipcMain.handle('settings:get', async () => {
     const settings = readSettings()
     try {
@@ -424,6 +437,53 @@ export function registerSettingsHandlers() {
 
   ipcMain.handle('system:disk_space', async (): Promise<DiskPartitionInfo[]> => {
     return listDiskPartitions(getGameRoot())
+  })
+
+  ipcMain.handle('system:get_game_dir', async () => {
+    const settings = readSettings()
+    const current = getGameRoot()
+    const defaultRoot = getDefaultGameRoot()
+    const pending = settings.pendingGameDir ? normalizeGameRoot(settings.pendingGameDir) : null
+    return {
+      current,
+      defaultRoot,
+      pending: pending && pending.toLowerCase() !== current.toLowerCase() ? pending : null
+    }
+  })
+
+  ipcMain.handle('system:pick_game_dir', async (): Promise<string | null> => {
+    const result = await dialog.showOpenDialog({
+      properties: ['openDirectory', 'createDirectory'],
+      title: 'Choisir le dossier des fichiers du jeu'
+    })
+    if (result.canceled || !result.filePaths[0]) return null
+    return normalizeGameRoot(result.filePaths[0])
+  })
+
+  ipcMain.handle('system:set_pending_game_dir', async (_event, targetPath: string | null) => {
+    const settings = readSettings()
+    const current = getGameRoot()
+    const normalized = targetPath ? normalizeGameRoot(targetPath) : getDefaultGameRoot()
+    settings.pendingGameDir = normalized.toLowerCase() === current.toLowerCase() ? null : normalized
+    try {
+      fs.writeFileSync(settingsPath, JSON.stringify(settings, null, 2))
+      return { success: true, current, pending: settings.pendingGameDir }
+    } catch (err) {
+      logger.error('[game-dir] Failed to save pending game dir:', err)
+      return { success: false, current, pending: settings.pendingGameDir, error: String(err) }
+    }
+  })
+
+  ipcMain.handle('system:move_game_dir', async (_event, targetPath: string) => {
+    const current = getGameRoot()
+    const normalizedTarget = normalizeGameRoot(targetPath)
+    return moveGameDirectory(current, normalizedTarget, mainWindow ?? null, (finalTarget) => {
+      const settings = readSettings()
+      settings.gameDir = finalTarget
+      settings.pendingGameDir = null
+      fs.writeFileSync(settingsPath, JSON.stringify(settings, null, 2))
+      logger.log(`[game-dir] Updated settings.gameDir -> ${finalTarget}`)
+    })
   })
 
   ipcMain.handle('system:get_playtime', async () => {
