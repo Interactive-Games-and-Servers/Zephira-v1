@@ -114,7 +114,18 @@ export async function initSettings() {
   if (hintCrash) hintCrash.textContent = t('settings.telemetry_crash_hint')
 
   const versionElem = document.getElementById('version')
-  if (versionElem) versionElem.innerText = t('settings.version', { version: sysInfo.version })
+  const accountVersionElem = document.getElementById('launcher-version')
+  const versionLabel = t('settings.version', { version: sysInfo.version })
+  const bindChangelogClick = (el: HTMLElement | null) => {
+    if (!el) return
+    el.innerText = versionLabel
+    el.addEventListener('click', async () => {
+      const { openChangelogModal } = await import('./changelog')
+      openChangelogModal()
+    })
+  }
+  bindChangelogClick(versionElem)
+  bindChangelogClick(accountVersionElem)
 
   const commitElem = document.getElementById('launcher-commit')
   const btnRamAuto = document.getElementById('btn-ram-auto') as HTMLButtonElement | null

@@ -17,6 +17,7 @@
 //   - --dry-run    : vérifie les artefacts et les notes de version sans appeler l'API GitHub
 
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -145,11 +146,19 @@ function collectContinuousAssets() {
   }
 
   const sha = getCommitSha()
-  return [
+  const installerAssets = [
     { name: 'ZephiraLauncher-Setup-win-x64.exe', path: winExe.path },
     { name: 'ZephiraLauncher-mac-arm64.dmg', path: macArm64Dmg.path },
     { name: 'ZephiraLauncher-mac-x64.dmg', path: macX64Dmg.path },
-    { name: 'ZephiraLauncher-linux-x86_64.AppImage', path: linuxAppImage.path },
+    { name: 'ZephiraLauncher-linux-x86_64.AppImage', path: linuxAppImage.path }
+  ]
+  const checksumLines = installerAssets.map((asset) => {
+    const hash = createHash('sha256').update(readFileSync(asset.path)).digest('hex')
+    return `${hash}  ${asset.name}`
+  })
+  return [
+    ...installerAssets,
+    { name: 'sha256sums.txt', buffer: Buffer.from(`${checksumLines.join('\n')}\n`, 'utf-8') },
     { name: 'commit-sha.txt', buffer: Buffer.from(`${sha}\n`, 'utf-8') }
   ]
 }

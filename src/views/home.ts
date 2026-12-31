@@ -270,10 +270,16 @@ Ready to launch the game with the following settings:
     if (progressLabel) progressLabel.innerText = ''
     if (progressPercent) progressPercent.innerText = ''
   })
-  game.crashReportResult(async ({ sent }) => {
+  game.crashReportResult(async ({ sent, enabled, error }) => {
     if (sent) {
       pushNotification({ id: 'crash-sent', title: t('dialog.crash_title'), message: t('dialog.crash_sent') })
       showToast(t('dialog.crash_sent'), 'success')
+      return
+    }
+    if (enabled) {
+      const msg = error ? `Échec de l'envoi du rapport de crash : ${error}` : "Échec de l'envoi du rapport de crash."
+      logger.error(msg)
+      showToast(msg, 'error')
       return
     }
     const choice = await Dialog.show<string>(
@@ -289,10 +295,22 @@ Ready to launch the game with the following settings:
       const config = await settings.get()
       await settings.set({ ...config, telemetry: { ...config.telemetry, crashReportsEnabled: true } })
       const res = await crash.sendPending()
-      if (!res.success) logger.error('Failed to send pending crash report:', res.error)
+      if (res.success) {
+        pushNotification({ id: 'crash-sent', title: t('dialog.crash_title'), message: t('dialog.crash_sent') })
+        showToast(t('dialog.crash_sent'), 'success')
+      } else {
+        logger.error('Failed to send pending crash report:', res.error)
+        showToast(`Échec de l'envoi du rapport : ${res.error ?? 'erreur inconnue'}`, 'error')
+      }
     } else if (choice === 'once') {
       const res = await crash.sendPending()
-      if (!res.success) logger.error('Failed to send pending crash report:', res.error)
+      if (res.success) {
+        pushNotification({ id: 'crash-sent', title: t('dialog.crash_title'), message: t('dialog.crash_sent') })
+        showToast(t('dialog.crash_sent'), 'success')
+      } else {
+        logger.error('Failed to send pending crash report:', res.error)
+        showToast(`Échec de l'envoi du rapport : ${res.error ?? 'erreur inconnue'}`, 'error')
+      }
     } else {
       await crash.discardPending()
     }

@@ -88,7 +88,7 @@ const rendererApi = {
     launchData: (callback: ProgressCallback<LauncherEvents['launch_data'][0]>) => bindEvent('game:launch_data', callback),
     launchClose: (callback: ProgressCallback<unknown>) => bindEvent('game:launch_close', callback),
     launchCrash: (callback: ProgressCallback<{ code: number; date: string }>) => bindEvent('game:launch_crash', callback),
-    crashReportResult: (callback: ProgressCallback<{ sent: boolean }>) => bindEvent('game:crash_report_result', callback),
+    crashReportResult: (callback: ProgressCallback<{ sent: boolean; enabled?: boolean; error?: string }>) => bindEvent('game:crash_report_result', callback),
     launchDebug: (callback: ProgressCallback<LauncherEvents['launch_debug'][0]>) => bindEvent('game:launch_debug', callback),
     patchDebug: (callback: ProgressCallback<PatcherEvents['patch_debug'][0]>) => bindEvent('game:patch_debug', callback)
   },

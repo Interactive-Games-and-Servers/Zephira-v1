@@ -1,41 +1,163 @@
 /* ==========================================================================
-   UPDATE
-   (la barre de progression est définie dans main.scss)
+   UPDATE — écran de mise à jour autonome (« Cristal et ciel de Zephira »)
    ========================================================================== */
 
 div.update {
-  background-color: rgba(14, 11, 22, 0.8);
-  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background:
+    radial-gradient(circle at 50% 35%, rgba(79, 211, 230, 0.14), transparent 55%),
+    rgba(7, 11, 22, 0.9);
+  backdrop-filter: blur(12px);
 }
 
-div.maintenance-card {
+.update-card {
+  width: min(480px, 100%);
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  height: 100%;
-  padding: 0 24px;
   text-align: center;
+  padding: 36px 32px 32px;
+  background: linear-gradient(180deg, rgba(26, 37, 64, 0.92), rgba(17, 26, 46, 0.95));
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  clip-path: var(--notch-clip);
+  box-shadow: var(--shadow-lg), 0 0 0 1px rgba(79, 211, 230, 0.08) inset;
 
   h3 {
+    margin: 0;
     font-size: var(--fs-2);
     font-weight: 700;
-  }
-
-  .up {
-    font-size: 2rem;
-    color: var(--primary);
-    margin-bottom: 1rem;
-    filter: drop-shadow(0 0 14px var(--primary-glow));
-  }
-
-  .text {
-    color: #cfc8dc;
-    max-width: 44ch;
-    line-height: 1.6;
+    color: var(--text-main);
+    text-shadow: var(--text-shadow);
+    line-height: 1.25;
   }
 }
 
-.progress-container {
-  min-width: min(280px, 100%);
+.update-icon {
+  width: 64px;
+  height: 64px;
+  margin-bottom: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--primary-soft);
+  border: 1px solid rgba(79, 211, 230, 0.35);
+  box-shadow: 0 0 28px var(--primary-glow);
+  animation: update-pulse 2s ease-in-out infinite;
+
+  i {
+    font-size: 1.85rem;
+    color: var(--primary);
+    filter: drop-shadow(0 0 10px var(--primary-glow));
+  }
+}
+
+@keyframes update-pulse {
+  0%,
+  100% {
+    transform: translateY(0);
+    box-shadow: 0 0 22px var(--primary-glow);
+  }
+  50% {
+    transform: translateY(-3px);
+    box-shadow: 0 0 36px rgba(79, 211, 230, 0.55);
+  }
+}
+
+.update-subtitle {
+  margin: 10px 0 0;
+  max-width: 38ch;
+  font-size: var(--fs-1);
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.update-progress {
+  width: 100%;
+  margin-top: 26px;
+
+  .progress-info {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 8px;
+    font-size: var(--fs-1);
+    color: var(--text-main);
+    font-variant-numeric: tabular-nums;
+  }
+
+  #update-progress-percent {
+    color: var(--primary);
+    font-weight: 700;
+  }
+
+  .progress-bar-bg {
+    height: 10px;
+    overflow: hidden;
+    border-radius: 2px;
+    background: repeating-linear-gradient(
+      90deg,
+      rgba(200, 225, 255, 0.1) 0 8px,
+      transparent 8px 11px
+    );
+  }
+
+  .progress-bar-fill {
+    height: 100%;
+    width: 0%;
+    transition: width 0.18s var(--ease);
+    background: repeating-linear-gradient(
+      90deg,
+      var(--primary) 0 8px,
+      transparent 8px 11px
+    );
+
+    &.indeterminate {
+      width: 35% !important;
+      animation: update-indeterminate 1.2s ease-in-out infinite;
+    }
+  }
+}
+
+@keyframes update-indeterminate {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(300%);
+  }
+}
+
+.update-meta {
+  min-height: 1.2em;
+  margin: 10px 0 0;
+  font-size: 0.85rem;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+
+  &:empty {
+    display: none;
+  }
+}
+
+.update-commit {
+  width: 100%;
+  margin: 18px 0 0;
+  padding: 10px 14px;
+  background: var(--surface-sunken);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+
+  &:empty {
+    display: none;
+  }
 }

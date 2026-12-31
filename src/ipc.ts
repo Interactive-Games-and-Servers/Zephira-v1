@@ -111,7 +111,7 @@ declare global {
         launchData: (callback: (value: LauncherEvents['launch_data'][0]) => void) => void
         launchClose: (callback: (value: any) => void) => void
         launchCrash: (callback: (value: { code: number; date: string }) => void) => void
-        crashReportResult: (callback: (value: { sent: boolean }) => void) => void
+        crashReportResult: (callback: (value: { sent: boolean; enabled?: boolean; error?: string }) => void) => void
         launchDebug: (callback: (value: LauncherEvents['launch_debug'][0]) => void) => void
         patchDebug: (callback: (value: PatcherEvents['patch_debug'][0]) => void) => void
       }
@@ -225,7 +225,7 @@ export const game = {
   launchData: (callback: (value: LauncherEvents['launch_data'][0]) => void) => window.api.game.launchData(callback),
   launchClose: (callback: (value: any) => void) => window.api.game.launchClose(callback),
   launchCrash: (callback: (value: { code: number; date: string }) => void) => window.api.game.launchCrash(callback),
-  crashReportResult: (callback: (value: { sent: boolean }) => void) => window.api.game.crashReportResult(callback),
+  crashReportResult: (callback: (value: { sent: boolean; enabled?: boolean; error?: string }) => void) => window.api.game.crashReportResult(callback),
   launchDebug: (callback: (value: LauncherEvents['launch_debug'][0]) => void) => window.api.game.launchDebug(callback),
   patchDebug: (callback: (value: PatcherEvents['patch_debug'][0]) => void) => window.api.game.patchDebug(callback)
 }

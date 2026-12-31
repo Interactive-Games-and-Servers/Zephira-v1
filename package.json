@@ -1,11 +1,12 @@
 {
   "name": "zephira-games-launcher",
+  "desktopName": "zephira-games-launcher",
   "productName": "Zephira Launcher",
   "author": "Interactive Games and Servers",
   "description": "Launcher for Zephira Games",
   "homepage": "https://github.com/Interactive-Games-and-Servers/Zephira-v1",
   "private": true,
-  "version": "1.0.8",
+  "version": "1.0.10",
   "license": "MIT",
   "main": "dist-electron/main.js",
   "scripts": {
@@ -153,7 +154,8 @@
       "description": "Launcher for Zephira Games",
       "vendor": "Zephira Games",
       "maintainer": "Interactive Games and Servers <contact@interactive-games.fr>",
-      "artifactName": "${productName}-${version}-${arch}.${ext}"
+      "artifactName": "${productName}-${version}-${arch}.${ext}",
+      "syncDesktopName": true
     },
     "deb": {
       "compression": "xz"

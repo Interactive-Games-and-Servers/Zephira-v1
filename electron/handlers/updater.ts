@@ -1,5 +1,6 @@
 import { app, ipcMain, BrowserWindow } from 'electron'
 import { exec } from 'node:child_process'
+import * as crypto from 'node:crypto'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { spawn } from 'node:child_process'
@@ -12,6 +13,7 @@ const CIRCLECI_API = 'https://circleci.com/api/v2'
 const CIRCLECI_PROJECT_SLUG = `gh/${GH_OWNER}/${GH_REPO}`
 const CONTINUOUS_TAG = 'continuous'
 const COMMIT_ASSET = 'commit-sha.txt'
+const CHECKSUMS_ASSET = 'sha256sums.txt'
 
 interface CircleCIPipelineItem {
   id: string
@@ -295,6 +297,32 @@ async function getContinuousSha(): Promise<string | null> {
   }
 }
 
+/** Fetches the expected SHA-256 hex digest for the current platform from continuous sha256sums.txt. */
+async function getExpectedSha256(commitSha: string): Promise<string | null> {
+  try {
+    const continuousSha = await getContinuousSha()
+    if (!continuousSha || continuousSha.toLowerCase() !== commitSha.toLowerCase()) {
+      return null
+    }
+    const res = await fetchWithTimeout(
+      `https://github.com/${GH_OWNER}/${GH_REPO}/releases/download/${CONTINUOUS_TAG}/${CHECKSUMS_ASSET}`,
+      API_TIMEOUT_MS
+    )
+    if (!res.ok) return null
+    const targetName = getStableAssetName()
+    const text = await res.text()
+    for (const line of text.split(/\r?\n/)) {
+      const match = /^([0-9a-f]{64})\s+\*?(.+)$/i.exec(line.trim())
+      if (match && match[2].trim() === targetName) {
+        return match[1].toLowerCase()
+      }
+    }
+    return null
+  } catch {
+    return null
+  }
+}
+
 async function resolveInstallerArtifact(commitSha: string): Promise<ResolvedArtifact | null> {
   const fromCircleCI = await getCircleCIArtifactForCommit(commitSha)
   if (fromCircleCI) return fromCircleCI
@@ -405,6 +433,7 @@ export function registerUpdaterHandlers(mainWindow: BrowserWindow) {
     logger.log(`[updater] installer size: ${(total / 1024 / 1024).toFixed(1)} MB`)
 
     const file = fs.createWriteStream(dest)
+    const hash = crypto.createHash('sha256')
     const reader = res.body!.getReader()
     let transferred = 0
     let lastTime = Date.now()
@@ -419,8 +448,10 @@ export function registerUpdaterHandlers(mainWindow: BrowserWindow) {
         const { done, value } = await reader.read()
         lastActivity = Date.now()
         if (done) break
-        file.write(Buffer.from(value))
-        transferred += value.length
+        const chunk = Buffer.from(value)
+        hash.update(chunk)
+        file.write(chunk)
+        transferred += chunk.length
         const now = Date.now()
         const dt = (now - lastTime) / 1000
         let speed = 0
@@ -447,6 +478,19 @@ export function registerUpdaterHandlers(mainWindow: BrowserWindow) {
     })
 
     if (transferred === 0) throw new Error('Downloaded installer is empty')
+
+    const actualSha256 = hash.digest('hex').toLowerCase()
+    const expectedSha256 = await getExpectedSha256(latest)
+    if (expectedSha256) {
+      if (actualSha256 !== expectedSha256) {
+        await fs.promises.unlink(dest).catch(() => {})
+        throw new Error(`SHA-256 verification failed for ${artifact.fileName} (expected ${expectedSha256.slice(0, 12)}, got ${actualSha256.slice(0, 12)})`)
+      }
+      logger.log(`[updater] SHA-256 verified: ${actualSha256.slice(0, 12)}`)
+    } else {
+      logger.warn(`[updater] SHA-256 checksum unavailable for ${latest.slice(0, 7)}, continuing without verification (file sha256: ${actualSha256.slice(0, 12)})`)
+    }
+
     logger.log(`[updater] downloaded ${(transferred / 1024 / 1024).toFixed(1)} MB -> ${dest}`)
     pendingUpdate = { latest, installerPath: dest }
     if (!mainWindow.isDestroyed()) mainWindow.webContents.send('updater:download_end', { mode })

@@ -210,8 +210,8 @@ export function registerLauncherHandlers(mainWindow: BrowserWindow) {
       setGameSessionActive(false)
       logger.error(`Game crashed with code ${crashData.code}.`)
       mainWindow.webContents.send('game:launch_crash', { code: crashData.code, date: crashData.date })
-      const sent = await maybeSendCrashReport(launcher, crashData)
-      mainWindow.webContents.send('game:crash_report_result', { sent })
+      const result = await maybeSendCrashReport(launcher, crashData)
+      mainWindow.webContents.send('game:crash_report_result', result)
     })
 
     attachStatsProvider(launcher)

@@ -92,11 +92,14 @@
     </div>
 
     <div id="view-update" class="update" data-view="update">
-      <div class="maintenance-card">
-        <p class="up"><i class="fa-solid fa-circle-up"></i></p>
+      <div class="update-card">
+        <div class="update-icon">
+          <i class="fa-solid fa-circle-arrow-up"></i>
+        </div>
         <h3 id="update-title">An update is available</h3>
-        <p class="text" id="update-text">Please wait while we update your launcher...</p>
-        <div class="progress-container" id="update-progress-container">
+        <p class="update-subtitle" id="update-text">Please wait while we update your launcher...</p>
+
+        <div class="update-progress" id="update-progress-container">
           <div class="progress-info">
             <span id="update-progress-label">Downloading...</span>
             <span id="update-progress-percent">0%</span>
@@ -104,8 +107,10 @@
           <div class="progress-bar-bg">
             <div class="progress-bar-fill" id="update-progress-bar"></div>
           </div>
-          <p id="update-commit" style="margin-top:12px;font-size:0.85rem;opacity:0.85;max-width:44ch;text-align:center;"></p>
+          <p class="update-meta" id="update-meta"></p>
         </div>
+
+        <p class="update-commit" id="update-commit"></p>
       </div>
     </div>
 
@@ -235,7 +240,7 @@
               <button class="btn nav-btn" data-tab="account"><i class="fa-solid fa-gears"></i><span>Account</span></button>
               <button class="btn nav-btn" data-tab="privacy"><i class="fa-solid fa-lock"></i><span>Privacy</span></button>
             </nav>
-            <p id="version"></p>
+            <p id="version" style="cursor:pointer;text-decoration:underline;text-underline-offset:3px;" title="Voir le changelog"></p>
           </aside>
 
           <main class="settings-content" id="settings-content">
@@ -370,7 +375,7 @@
 
                 <div class="setting-group" style="margin-top: 1.5rem;">
                   <label id="label-launcher-updates"><i class="fa-fw fa-solid fa-arrows-rotate"></i>&nbsp;&nbsp;Launcher updates</label>
-                  <p id="version" style="margin: 0.5rem 0; opacity: 0.8;"></p>
+                  <p id="launcher-version" style="margin: 0.5rem 0; opacity: 0.85; cursor:pointer; text-decoration:underline; text-underline-offset:3px;" title="Voir le changelog"></p>
                   <p id="launcher-commit" style="margin: 0.5rem 0; opacity: 0.8;"></p>
                   <button id="btn-check-updates" class="btn btn-secondary"><i class="fa-fw fa-solid fa-download"></i><span id="label-check-updates">Check for updates</span></button>
                   <button id="btn-open-logs" class="btn btn-secondary" style="margin-top:8px;"><i class="fa-fw fa-solid fa-folder-open"></i><span id="label-open-logs">Open logs</span></button>

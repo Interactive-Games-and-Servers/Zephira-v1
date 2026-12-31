@@ -1,5 +1,5 @@
 import { setBlockingView, setUser, setView } from './state'
-import { auth, background, maintenance, skin, updater } from './ipc'
+import { auth, background, maintenance, skin, system, updater } from './ipc'
 import { showMaintenanceProfile } from './views/maintenance-login'
 import { pushNotification } from './views/notifications'
 import logger from 'electron-log/renderer'
@@ -24,17 +24,25 @@ function preloadImage(url: string): Promise<void> {
   })
 }
 
+function formatBytes(bytes: number): string {
+  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+  if (bytes >= 1024) return `${(bytes / 1024).toFixed(0)} KB`
+  return `${Math.max(0, Math.round(bytes))} B`
+}
+
 function getUpdateView() {
   return {
     view: document.querySelector('div#view-update'),
     bar: document.getElementById('update-progress-bar'),
     label: document.getElementById('update-progress-label'),
-    percent: document.getElementById('update-progress-percent')
+    percent: document.getElementById('update-progress-percent'),
+    meta: document.getElementById('update-meta'),
+    commit: document.getElementById('update-commit')
   }
 }
 
 function showUpdateView(text: string) {
-  const { bar, label, percent } = getUpdateView()
+  const { bar, label, percent, meta, commit } = getUpdateView()
   const title = document.getElementById('update-title')
   if (title) title.innerText = t('update.available')
   const updateText = document.getElementById('update-text')
@@ -45,9 +53,11 @@ function showUpdateView(text: string) {
   }
   if (label) label.innerText = text
   if (percent) {
-    percent.style.display = 'block'
+    percent.style.display = 'inline'
     percent.innerText = '0%'
   }
+  if (meta) meta.innerText = ''
+  if (commit) commit.innerText = ''
   setBlockingView('update')
 }
 
@@ -55,15 +65,27 @@ function hideUpdateView() {
   getUpdateView().view?.classList.remove('loaded')
 }
 
-// function renderUpdateProgress(p: UpdaterProgress, action: string) {
 function renderUpdateProgress(p: UpdaterProgress) {
-
-  // const { bar, label, percent } = getUpdateView()
-  const { bar, percent } = getUpdateView()
-  const pct = Math.round(p.percent)
-  if (bar) bar.style.width = `${pct}%`
-  if (percent) percent.innerText = `${pct}%`
-  // if (label) label.innerText = `${action} ${pct}%`
+  const { bar, percent, meta } = getUpdateView()
+  const pct = Math.min(100, Math.max(0, Math.round(p.percent)))
+  if (bar) {
+    bar.classList.remove('indeterminate')
+    bar.style.width = `${pct}%`
+  }
+  if (percent) {
+    percent.style.display = 'inline'
+    percent.innerText = `${pct}%`
+  }
+  if (meta) {
+    if (p.mode === 'dev') {
+      meta.innerText = `${Math.round(p.transferred)} / ${Math.round(p.total)}`
+    } else if (p.total > 0) {
+      const speedText = p.speed > 0 ? ` · ${formatBytes(p.speed)}/s` : ''
+      meta.innerText = `${formatBytes(p.transferred)} / ${formatBytes(p.total)}${speedText}`
+    } else {
+      meta.innerText = ''
+    }
+  }
 }
 
 /** Check GitHub commits at startup, download + install when behind. Returns true when an update was applied (app will restart). */
@@ -86,19 +108,21 @@ async function applyLauncherUpdate(): Promise<boolean> {
 
   // Affiche le message du commit sous la barre de progression.
   const commitEl = document.getElementById('update-commit')
-  if (commitEl && check.commitMessage) {
-    commitEl.innerText = check.commitMessage
+  if (commitEl) {
+    commitEl.innerText = check.commitMessage ?? ''
   }
 
   const offProgress = updater.onProgress((p) => {
-    // renderUpdateProgress(p, check.mode === 'dev' ? 'Updating...' : 'Downloading update...')
     renderUpdateProgress(p)
   })
 
   try {
     const installerPath = await updater.download()
-    const { label } = getUpdateView()
+    const { label, bar, percent, meta } = getUpdateView()
     if (label) label.innerText = t('update.installing')
+    if (bar) bar.classList.add('indeterminate')
+    if (percent) percent.style.display = 'none'
+    if (meta) meta.innerText = ''
     await updater.install(installerPath ?? undefined)
     return true
   } catch (err) {
@@ -198,5 +222,12 @@ export async function bootstrap() {
     await new Promise((resolve) => setTimeout(resolve, 200))
     document.body.classList.add('loaded')
     logger.log('Bootstrap finished, app shown')
+    try {
+      const sysInfo = await system.getInfo()
+      const { maybeShowWhatsNew } = await import('./views/changelog')
+      maybeShowWhatsNew(sysInfo.version)
+    } catch (err) {
+      logger.warn('Unable to show changelog modal:', err)
+    }
   }
 }
